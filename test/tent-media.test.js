@@ -71,6 +71,29 @@ test("private upload, moderation, atomic public feed and withdrawal", async t =>
   await act(reviewer,"withdraw");
   assert.equal((await call("",null,pub)).code,404);
   assert.deepEqual((await call("",null,feed)).body.albums,[]);
+  const second = (await call(owner,album)).body;
+  const send = (who,action,revision,extra={}) => call(who,{action,revision,album:second.id,...extra});
+  const secondPng = await sharp(png).negate().png().toBuffer();
+  const anotherPhoto = {...photo,data:secondPng.toString("base64"),sha256:crypto.createHash("sha256").update(secondPng).digest("hex")};
+  let version = second.revision;
+  for (const file of [photo,anotherPhoto]) {
+    const upload = await send(owner,"upload",version,file);
+    assert.equal(upload.code,200);
+    version = upload.body.revision;
+  }
+  assert.equal((await send(reviewer,"approve_all",version)).code,403);
+  version = (await send(owner,"submit",version)).body.revision;
+  assert.equal((await send(owner,"approve_all",version)).code,403);
+  assert.equal((await send(reviewer,"approve_all",version-1)).code,409);
+  const batch = await send(reviewer,"approve_all",version);
+  assert.equal(batch.body.state,"approved");
+  assert.equal(batch.body.revision,version+1);
+  const reviewed = (await call(reviewer)).body.albums.find(a=>a.id===second.id);
+  assert.deepEqual(reviewed.photos.map(p=>p.approved),[true,true]);
+  assert.deepEqual((await call("",null,feed)).body.albums,[]);
+  const release = await send(reviewer,"publish",batch.body.revision);
+  assert.equal(release.body.id,second.id);
+  assert.equal((await call("",null,feed)).body.albums[0].photos.length,2);
   const {rows}=await db.query("SELECT count(*) AS n FROM tent_media_audit WHERE album_id=$1",[id]);
   assert.equal(+rows[0].n,rev);
 });

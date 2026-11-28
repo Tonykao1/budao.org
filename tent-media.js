@@ -13,13 +13,20 @@ async function request(body) {
   if (!response.ok) throw Object.assign(Error(({unauthorized:"请先登录帐篷。",revision_conflict:"相册已有更新，请核对后重试。",duplicate_photo:"相册中已有这张照片。",media_unconfigured:"媒体数据库尚未配置。",invalid_image:"图片处理失败，请重新导出照片后再试。",photo_quota:"每本相册最多 24 张。"}[data.reason]) || data.reason || "请求失败"),{reason:data.reason,status:response.status});
   return data;
 }
+function publicAlbumUrl(albumId) {
+  return "/yhzd.html?album=" + encodeURIComponent(albumId);
+}
 let busy = false;
 async function change(body,form) {
   if (busy) return;
   busy = true;
   statusText.textContent = "正在保存…";
   try {
-    await request(body);
+    const saved = await request(body);
+    if (body.action === "publish" && saved.state === "published" && saved.id === body.album) {
+      window.location.assign(publicAlbumUrl(saved.id));
+      return;
+    }
     form?.reset();
     await load();
     statusText.textContent = "已保存";
@@ -108,8 +115,16 @@ async function load() {
       if (album.photos.length) button(box,"提交审核","submit");
     }
     if (steward && album.state==="submitted") {
+      if (album.photos.some(photo => !photo.approved)) {
+        button(box,"一键批准整册（"+album.photos.length+" 张）","approve_all");
+      }
       button(box,"退回修改","return");
       if (album.photos.length && album.photos.every(p=>p.approved)) button(box,"批准相册","approve");
+    }
+    if (album.state==="published") {
+      const link = element("a","查看营火之地相册");
+      link.href = publicAlbumUrl(album.id);
+      box.append(link);
     }
     if (steward && album.state==="approved") button(box,"发布到营火之地","publish");
     if (steward && ["approved","submitted","published"].includes(album.state)) button(box,"撤回相册","withdraw");
@@ -120,3 +135,6 @@ document.querySelector("#create").onsubmit = event => {
   change({action:"create",...Object.fromEntries(new FormData(event.target))},event.target);
 };
 load().catch(error => { statusText.textContent = error.message; });
+window.addEventListener("pageshow", event => {
+  if (event.persisted) load().catch(error => { statusText.textContent = error.message; });
+});

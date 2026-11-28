@@ -52,6 +52,12 @@ async function mutate(db,actor,b,image) {
         if (!steward || state !== "submitted" || typeof b.approved !== "boolean") fail(403,"review_forbidden");
         await q("UPDATE tent_media_assets SET approved=$1 WHERE id=$2",[b.approved,b.asset]);
       } else await q("DELETE FROM tent_media_assets WHERE id=$1",[b.asset]);
+    } else if (action === "approve_all") {
+      if (!steward || state !== "submitted" || !assets.length || !assets.every(a => a.consent_confirmed === true)) {
+        fail(403,"review_forbidden");
+      }
+      await q("UPDATE tent_media_assets SET approved=true WHERE album_id=$1 AND NOT approved",[id]);
+      state = "approved";
     } else if (action === "publish") {
       if (!steward || state !== "approved" || !assets.length || !assets.every(a=>a.approved && a.consent_confirmed)) fail(403,"publish_forbidden");
       const [ready] = await q("SELECT count(*) AS n FROM tent_media_objects o JOIN tent_media_assets a ON a.id=o.asset_id WHERE a.album_id=$1",[id]);
