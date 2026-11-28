@@ -10,7 +10,7 @@ function element(tag,text) {
 async function request(body) {
   const response = await fetch(api,body ? {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)} : {cache:"no-store"});
   const data = await response.json();
-  if (!response.ok) throw Error(({unauthorized:"请先登录帐篷。",revision_conflict:"相册已有更新，请核对后重试。",duplicate_photo:"相册中已有这张照片。",media_unconfigured:"媒体数据库尚未配置。",invalid_image:"请使用不超过 2 MiB 的单帧 JPG、PNG 或 WebP 照片。",photo_quota:"每本相册最多 24 张。"}[data.reason]) || data.reason || "请求失败");
+  if (!response.ok) throw Object.assign(Error(({unauthorized:"请先登录帐篷。",revision_conflict:"相册已有更新，请核对后重试。",duplicate_photo:"相册中已有这张照片。",media_unconfigured:"媒体数据库尚未配置。",invalid_image:"图片处理失败，请重新导出照片后再试。",photo_quota:"每本相册最多 24 张。"}[data.reason]) || data.reason || "请求失败"),{reason:data.reason,status:response.status});
   return data;
 }
 let busy = false;
@@ -58,17 +58,51 @@ async function load() {
     }
     if (album.mine && album.state==="draft") {
       const form = document.querySelector("#upload").content.firstElementChild.cloneNode(true);
+      const descriptions = form.querySelector(".descriptions");
+      form.elements.photo.onchange = () => {
+        descriptions.replaceChildren();
+        for (const file of form.elements.photo.files) {
+          const label = element("label",file.name + " · 照片说明（选填）");
+          const input = element("input","");
+          input.maxLength = 150;
+          input.placeholder = "留空自动填写";
+          label.append(input);
+          descriptions.append(label);
+        }
+      };
       form.onsubmit = async event => {
         event.preventDefault();
+        if (busy) return;
+        busy = true;
+        const files = Array.from(form.elements.photo.files);
+        const inputs = Array.from(descriptions.querySelectorAll("input"), input => input.value.trim());
+        const failures = [];
+        let saved = 0, duplicates = 0, revision = album.revision;
+        const controls = Array.from(form.elements);
+        controls.forEach(control => { control.disabled = true; });
         try {
-          const file = form.elements.photo.files[0];
-          if (file.size > 2097152) throw Error("照片超过 2 MiB");
-          const bytes = new Uint8Array(await file.arrayBuffer());
-          const hash = new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
-          const parts = [];
-          for(let i=0;i<bytes.length;i+=8192) parts.push(String.fromCharCode(...bytes.subarray(i,i+8192)));
-          await change({action:"upload",album:album.id,revision:album.revision,alt:form.elements.alt.value,consent:true,data:btoa(parts.join("")),sha256:Array.from(hash,b=>b.toString(16).padStart(2,"0")).join("")},form);
-        } catch (error) { statusText.textContent = error.message; }
+          for (const [index,file] of files.entries()) {
+            statusText.textContent = "正在处理 " + (index+1) + "/" + files.length + " · " + file.name;
+            try {
+              const image = await TentMediaUpload.payload(file);
+              const result = await request({action:"upload",album:album.id,revision,alt:inputs[index],consent:true,...image});
+              revision = result.revision;
+              saved++;
+            } catch (error) {
+              if (error.reason === "duplicate_photo") { duplicates++; continue; }
+              failures.push(file.name + "：" + error.message);
+              if (["revision_conflict","photo_quota","storage_quota","unauthorized","draft_required","rate_limited"].includes(error.reason)) {
+                if (index+1 < files.length) failures.push("尚未上传：" + files.slice(index+1).map(f=>f.name).join("、"));
+                break;
+              }
+            }
+          }
+          await load().catch(() => failures.push("相册列表暂未刷新，请稍后重新打开"));
+          statusText.textContent = ["已上传 " + saved + " 张","已重复 " + duplicates + " 张",...failures].join(" · ");
+        } finally {
+          controls.forEach(control => { control.disabled = false; });
+          busy = false;
+        }
       };
       box.append(form);
       if (album.photos.length) button(box,"提交审核","submit");

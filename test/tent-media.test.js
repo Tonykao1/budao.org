@@ -37,7 +37,10 @@ test("private upload, moderation, atomic public feed and withdrawal", async t =>
   await act(other,"upload",photo,403);
   await act(owner,"upload",{...photo,sha256:"wrong"},400);
   await act(owner,"upload",{...photo,consent:false},400);
-  await act(owner,"upload",photo);
+  await act(owner,"upload",{...photo,alt:"  "});
+  const automatic = (await call(owner)).body.albums[0].photos[0];
+  assert.equal(automatic.caption,"测试相册 · 测试地点 · 第 1 张横幅照片，以浅色为主");
+  assert.equal(automatic.alt,automatic.caption);
   await act(owner,"upload",photo,409);
   await act(owner,"submit",{revision:rev-1},409);
   assert.equal((await call(other)).body.albums.length,0);

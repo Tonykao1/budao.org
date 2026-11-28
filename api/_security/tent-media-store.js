@@ -36,7 +36,14 @@ async function mutate(db,actor,b,image) {
       const [usage] = await q("SELECT COALESCE(sum(octet_length(master)+octet_length(display)),0) AS bytes FROM tent_media_objects");
       if (+usage.bytes + image.master.length + image.display.length > 128 * 1024 * 1024) fail(429,"storage_quota");
       const aid = randomUUID();
-      const inserted = await q("INSERT INTO tent_media_assets(id,album_id,private_object_key,sha256,mime_type,bytes,alt_text,caption,position,consent_confirmed) VALUES($1,$2,$3,$4,'image/webp',$5,$6,$7,$8,true) ON CONFLICT(album_id,sha256) DO NOTHING RETURNING id",[aid,id,aid,image.sha,image.master.length,value(b.alt,150),value(b.caption||"",180,false),(assets.at(-1)?.position ?? -1)+1]);
+      const position = (assets.at(-1)?.position ?? -1)+1;
+      const manualAlt = value(b.alt ?? "",150,false);
+      const manualCaption = value(b.caption ?? "",180,false);
+      const place = album.title.includes(album.location) ? "" : " · "+album.location;
+      const context = (album.title+place).slice(0,110);
+      const automatic = context+" · 第 "+(position+1)+" 张"+(image.orientation || "")+"照片"+(image.tone ? "，以"+image.tone+"为主" : "");
+      const caption = manualCaption || manualAlt || automatic;
+      const inserted = await q("INSERT INTO tent_media_assets(id,album_id,private_object_key,sha256,mime_type,bytes,alt_text,caption,position,consent_confirmed) VALUES($1,$2,$3,$4,'image/webp',$5,$6,$7,$8,true) ON CONFLICT(album_id,sha256) DO NOTHING RETURNING id",[aid,id,aid,image.sha,image.master.length,manualAlt || caption.slice(0,150),caption,position]);
       if (!inserted.length) fail(409,"duplicate_photo");
       await q("INSERT INTO tent_media_objects VALUES($1,$2,$3)",[aid,image.master,image.display]);
     } else if (action === "remove" || action === "review") {
