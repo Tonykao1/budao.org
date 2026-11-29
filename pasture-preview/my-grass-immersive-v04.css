@@ -583,3 +583,34 @@ body.grassbook-open #grassBookCanvas,body.grassbook-open .book-text{display:none
 #grassWorkspace .gs-light-inbound textarea{min-height:52px;font-size:12px}
 #grassWorkspace .gs-light-inbound .gs-smallbutton{margin-top:7px}
 #grassWorkspace .gs-light-cross-links button:focus-visible,#grassWorkspace .gs-light-bridge-controls button:focus-visible,#grassWorkspace .gs-light-inbound button:focus-visible{outline:2px solid #9d865b;outline-offset:2px}
+
+/* Stage-1 scope: keep future buttons present, but natively disabled and visibly
+   marked. This intentionally adds no seventh dimension or workflow step. */
+#grassWorkspace .gs-future-features{border-style:dashed;background:rgba(242,237,224,.55)}
+#grassWorkspace .gs-future-features h4{color:#75664f}
+#grassWorkspace .gs-future-features p{color:#817663;font-size:12px}
+#grassWorkspace .gs-future-features button.gs-building-feature,
+#grassWorkspace .gs-future-recovery button.gs-building-feature{
+ display:inline-flex;gap:7px;align-items:center;justify-content:center;
+ white-space:normal;flex-wrap:wrap;min-height:38px;
+ background:#e8e5de!important;border:1px dashed #b9b1a5!important;
+ color:#777168!important;opacity:1!important;cursor:not-allowed!important;
+ box-shadow:none!important;transform:none!important;text-align:center;
+ text-decoration:none;font-weight:500;pointer-events:none;
+}
+#grassWorkspace .gs-building-label{
+ display:inline-block;padding:2px 5px;border:1px solid #c4bdb2;
+ border-radius:4px;background:#efede8;color:#7a7265;
+ font:600 10px/1.3 "PingFang SC",sans-serif;letter-spacing:.02em
+}
+#grassWorkspace .gs-future-recovery{
+ margin-top:8px;padding-top:9px;border-top:1px dashed rgba(130,106,67,.25);
+ display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+}
+#grassWorkspace .gs-future-recovery .gs-building-feature{
+ font:500 11px/1.4 "PingFang SC",sans-serif;padding:6px 8px;
+}
+@media(max-width:650px){
+ #grassWorkspace .gs-future-recovery button{flex:1 1 42%}
+ #grassWorkspace .gs-future-features button.gs-building-feature{flex:1 1 42%}
+}
