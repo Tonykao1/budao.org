@@ -84,12 +84,12 @@ test('the completed voice and reading session are archived before insight; futur
  assert.match(onstop,/await putAudio\(audioId,blob\)/);
  assert.match(onstop,/C\.completeReadingJourney/);
  assert.match(onstop,/draft\.readingJourney=journey/);
- assert.match(onstop,/journeyPhase='completed';journeyError='';C\.setRuntimeReadingJourney\(journey\)/);
- assert.match(onstop,/const archived=saveEntry\(\)/);
+ assert.match(onstop,/journeyPhase='finalizing';journeyError='';C\.setRuntimeReadingJourney\(journey\)/);
+ assert.match(onstop,/archived=saveEntry\(\)/);
  assert.match(onstop,/if\(!archived&&previousDraft\)/);
- assert.match(onstop,/const archived=saveEntry\(\)/);
+ assert.match(onstop,/await alignRecordedPassage\(journey\)/);
  const setter=main.slice(main.indexOf('function setTab(next)'),main.indexOf('function insertArchiveText()',main.indexOf('function setTab(next)')));
- assert.match(setter,/next==='reflection'&&journeyPhase!=='completed'&&!legacy/);
+ assert.match(setter,/next==='reflection'&&!legacy&&\(journeyPhase!=='completed'\|\|!archivedReadingReady\(\)\)/);
  assert.match(setter,/next==='sharing'&&!draft\.insightRecord&&!legacy/);
  assert.match(reading,/mygrass:journey-pause-request/);
  assert.match(reading,/mygrass:journey-resume-request/);
@@ -102,7 +102,7 @@ test('source finalization reuses one entry and only lights after archive persist
  const ctx={
   C,iso:()=>when,randomId:()=>('id-'+(++counter)),
   draft:{insightDraft:{heardText:'听见',todayText:'于我'},readingJourney:completedJourney(),reflection:''},
-  journeyPhase:'completed',focusLight:null,
+  journeyPhase:'completed',focusLight:null,archivedReadingReady:()=>true,
   insightText(){return ctx.draft.insightDraft},
   saveEntry(){saved++;return {id:'archive'}},
   render(){rendered++},tell(msg){notices.push(msg)}
