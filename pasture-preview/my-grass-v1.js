@@ -275,6 +275,7 @@
     tell('请先完成读经，并确认原声与经文已收入个人古卷。若归档失败，可在读经页点击「重试归档」。');return;
    }
    if(next==='sharing'&&!draft.insightRecord&&!legacy){tell('请先写下领受，并点亮中心「领」。');return}
+   if(next==='sharing'&&!draft.journeyClosure&&!legacy){tell('先以祷告、一个小行动或安静完成今日回应，再自由进入牧养延伸。');return}
    focusLight=null;closeBibleNav();tab=next;archiveOpen=false;render();
   }
 
@@ -415,7 +416,7 @@ function recorderStatusText(){
    writeJson(publicationKey(),all);
   }
   function publicationView(){
-   if(draft?.readingJourney?.status!=='completed'||!draft.reading?.audioId||rerecordOriginal)return '';
+   if(draft?.readingJourney?.status!=='completed'||!draft.reading?.audioId||rerecordOriginal||!draft.journeyClosure)return '';
    const existing=localPublication('reading'),other=localPublication('insight');
    const verified=publicationVerifiedFor===scope+':'+draft.id;
    return '<section class="gs-publication-choice" aria-label="读经完成后私人保存或公开发表">'+
@@ -737,7 +738,8 @@ function stageReading(){
   }
   function chooseLifeResponse(kind){
    if(!draft.insightRecord||draft.journeyClosure||!['prayer','action','quiet'].includes(kind))return;
-   draft.responseDraft={kind,text:kind==='quiet'?'':String(draft.responseDraft?.text||'')};
+   const previous=draft.responseDraft||{kind:'prayer',text:''};
+   draft.responseDraft={kind,text:previous.kind===kind&&kind!=='quiet'?String(previous.text||''):''};
    persistDraft();render();
   }
   function finishLifeFlow(){
@@ -770,7 +772,7 @@ function stageReading(){
    node.classList.add('is-pulsing');setTimeout(()=>node.classList.remove('is-pulsing'),1250);
   }
   function addLightRelation(){
-   if(!draft.insightRecord||!focusLight)return;
+   if(!draft.insightRecord||!draft.journeyClosure||!focusLight)return;
    try{
     const rel=C.createLightRelation(draft.insightRecord,focusLight,draft.lightDraft?.[focusLight],randomId(),iso());
     const ev=C.createLightEvent(rel,randomId(),randomId(),'internal',{visibility:'private'},iso());
