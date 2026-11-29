@@ -420,8 +420,32 @@ function recorderStatusText(){
    if(value)all[entryId][kind]=value;else delete all[entryId][kind];
    writeJson(publicationKey(),all);
   }
+  // A roadmap placeholder must stay visible yet be natively inert, with no
+  // data-action and no route to any remote/public/private write handler.
+  function buildingFeatureButton(name,reason='后续阶段'){
+   return '<button type="button" class="gs-building-feature" disabled aria-disabled="true" '+
+    'data-building-feature="'+escape(name)+'" title="'+escape(reason+' · 建设中')+'">'+
+    escape(name)+' <span class="gs-building-label">建设中</span></button>';
+  }
+  function privateRecoveryPlaceholders(){
+   if(!PHASE1_PRIVATE_ONLY)return '';
+   return '<div class="gs-future-recovery" aria-label="私人古卷云端保存功能建设中">'+
+    buildingFeatureButton('跨设备同步','私人古卷同步尚未实施')+
+    buildingFeatureButton('从云端恢复','云端恢复尚未实施')+
+    buildingFeatureButton('从备份导入','备份导入尚未实施')+'</div>';
+  }
   function publicationView(){
-   if(PHASE1_PRIVATE_ONLY)return '';
+   if(PHASE1_PRIVATE_ONLY){
+    return '<section class="gs-publication-choice gs-future-features" aria-label="公开读经功能建设中">'+
+     '<h4>共读经卷 · 后续阶段</h4>'+
+     '<p>本阶段只保存私人古卷；以下入口保留供审看，但均未开放。</p>'+
+     '<div class="gs-publication-actions">'+
+     '<button type="button" data-action="keep-private" '+(!archivedReadingReady()?'disabled':'')+'>仅私人保存</button>'+
+     buildingFeatureButton('发表有声读经','公共声音发表尚未开放')+
+     buildingFeatureButton('仅发表经文位置','经文位置公开尚未开放')+
+     buildingFeatureButton('查看共读经卷','公共阅读尚未开放')+
+     '</div></section>';
+   }
    if(draft?.readingJourney?.status!=='completed'||!draft.reading?.audioId||rerecordOriginal)return '';
    const existing=localPublication('reading'),other=localPublication('insight');
    const verified=publicationVerifiedFor===scope+':'+draft.id;
@@ -439,7 +463,16 @@ function recorderStatusText(){
     '</section>';
   }
   function insightPublicationView(){
-   if(PHASE1_PRIVATE_ONLY)return '';
+   if(PHASE1_PRIVATE_ONLY){
+    return '<section class="gs-publication-choice gs-future-features" aria-label="匿名领受与同行互认功能建设中">'+
+     '<h4>彼此关怀 · 后续阶段</h4>'+
+     '<p>现在的领受、六维与一粒牧草仍是本人私藏。以下功能暂不开放。</p>'+
+     '<div class="gs-publication-actions">'+
+      buildingFeatureButton('匿名发表领受','公共匿名领受尚未开放')+
+      buildingFeatureButton('撤回公开内容','公开发表尚未开放')+
+      buildingFeatureButton('真实同行互认','双方互认尚未实施')+
+     '</div></section>';
+   }
    if(!draft?.insightRecord)return '';
    const existing=localPublication('insight'),other=localPublication('reading');
    const verified=publicationVerifiedFor===scope+':'+draft.id;
@@ -842,7 +875,8 @@ function stageReading(){
     '<div class="gs-actions">'+
     '<button class="gs-smallbutton" type="button" data-action="download-audio" '+(!draft?.reading?.audioId||!!rerecordOriginal||['arming','recording','paused','finalizing'].includes(journeyPhase)?'disabled':'')+'>保存原声</button>'+
     '<button class="gs-smallbutton" type="button" data-action="export">导出档案</button>'+
-    '<button class="gs-smallbutton" type="button" data-action="'+(archiveOpen?'return-stage':'archive')+'">'+(archiveOpen?'返回':'翻阅档案')+'</button></div></footer>'+
+    '<button class="gs-smallbutton" type="button" data-action="'+(archiveOpen?'return-stage':'archive')+'">'+(archiveOpen?'返回':'翻阅档案')+'</button></div>'+
+    privateRecoveryPlaceholders()+'</footer>'+
     '<div class="gs-status" id="gsStatus" role="status" aria-live="polite">'+escape(notice)+'</div>';
    if(tab==='reading'&&!archiveOpen&&!rerecordOriginal&&draft.reading.audioId&&(draft.scripture.verifiedAgainstRecording||draft.readingJourney?.status==='completed')){
     const host=$('#gsAudioHost');
@@ -1652,6 +1686,7 @@ async function startOrStopRecording(){
   });
   root.addEventListener('click',async e=>{
    const b=e.target.closest('button[data-action]');
+   if(b?.disabled||b?.hasAttribute('data-building-feature'))return;
    if(!b){if(e.target?.classList?.contains('gs-light-orbit')&&focusLight){focusLight=null;render()}return}
    switch(b.dataset.action){
     case 'tab':if(b.dataset.tab==='reflection')await enterReflection();else setTab(b.dataset.tab);break;
