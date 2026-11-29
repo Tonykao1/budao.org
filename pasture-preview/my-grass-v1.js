@@ -204,6 +204,45 @@
    }
    return true;
   }
+
+  function archivedReadingReady(){
+   const existing=getEntry(),j=draft?.readingJourney;
+   return !!(existing&&j?.status==='completed'&&draft?.reading?.audioId&&
+    existing.reading?.audioId===draft.reading.audioId&&
+    existing.readingJourney?.status==='completed'&&
+    existing.readingJourney.audio?.audioId===j.audio?.audioId&&
+    existing.readingJourney.reference===j.reference&&
+    existing.scripture?.reference===j.reference&&
+    existing.readingJourney.durationMs===j.durationMs);
+  }
+  // The Scripture snapshot must come from the *actual recorded verses*,
+  // not from a stale chapter navigation field or arbitrary clipboard contents.
+  async function alignRecordedPassage(j){
+   if(!j||j.status!=='completed')throw Error('读经尚未完成');
+   const id=draft.id,owner=scope;
+   let scripture;
+   if(j.translation==='English Standard Version (ESV)'){
+    scripture={...draft.scripture,reference:j.reference,text:'',translation:j.translation,
+     source:'esv',storage:'reference-only',verseIds:[...j.verseIds],
+     verifiedAgainstRecording:true};
+   }else if(j.translation==='圣经和合本（神版）'){
+    const full=await B.loadChapter(j.book,j.chapter);
+    const selection=B.extractPassage(j.book,j.chapter,full,j.startVerse,j.endVerse,false);
+    if(selection.verseIds.length!==j.verseIds.length||
+       selection.verseIds.some((x,i)=>x!==j.verseIds[i])||
+       selection.reference!==j.reference)
+      throw Error('经文与录音轨迹不一致；原声已保留，尚未形成古卷');
+    scripture={...draft.scripture,reference:j.reference,text:selection.verses.map(v=>v.text).join('\n'),
+     translation:j.translation,source:selection.source,
+     verseIds:[...j.verseIds],verifiedAgainstRecording:true};
+   }else throw Error('译本身份无法核实，暂不封存读经');
+   if(!residentAccess()||scope!==owner||draft.id!==id||draft.reading?.audioId!==j.audio.audioId)
+     throw Error('账号或读经已经变化，停止写入');
+   draft.scripture=scripture;
+   writeJson(persistentKeys().draft,draft);
+   return scripture;
+  }
+
   function saveAll(){writeJson(persistentKeys().entries,entries);writeJson(persistentKeys().micros,micros)}
   function getEntry(){return entries.find(e=>e.id===draft.id)||null;}
   function saveEntry(){
@@ -213,12 +252,14 @@
    const previous=getEntry(),input={scripture:draft.scripture,reflection:draft.reflection,reading:draft.reading,readingJourney:draft.readingJourney||null};
    try{
     const next=previous?C.reviseEntry(previous,input,iso()):C.newEntry(input,iso(),draft.id);
-    if(previous)entries=entries.map(e=>e.id===next.id?next:e);
-    else entries.unshift(next);
-    editingSavedId=next.id;
     if(draft.insightRecord)next.insightRecord=draft.insightRecord;
-    entries=entries.map(e=>e.id===next.id?next:e);
-    saveAll();persistDraft();tell(draft.insightRecord?'领受已与本次原声读经一同收入个人古卷。':'今日读经和原声已收入个人古卷；领受可以随后形成。');
+    const nextEntries=previous?entries.map(e=>e.id===next.id?next:e):[next,...entries];
+    // Commit the draft then the archive. Never report success if either write fails.
+    // If the second write fails, the draft remains recoverable for a retry.
+    writeJson(persistentKeys().draft,draft);
+    writeJson(persistentKeys().entries,nextEntries);
+    entries=nextEntries;editingSavedId=next.id;
+    tell(draft.insightRecord?'领受已与本次原声读经一同收入个人古卷。':'今日读经和原声已收入个人古卷；领受可以随后形成。');
     return next;
    }catch(e){tell(e.message||String(e));return null}
   }
