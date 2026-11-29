@@ -658,7 +658,7 @@ function stageReading(){
   ]);
   const insightText=()=>draft.insightDraft||{heardText:'',todayText:''};
   const graphRelations=()=>lightGraph.relations.filter(r=>r.insight_id===draft.insightRecord?.insight_id);
-  const graphBridges=()=>lightGraph.bridges.filter(b=>b.insight_id===draft.insightRecord?.insight_id&&b.status==='active');
+  const graphBridges=()=>(lightGraph.bridges||[]).filter(b=>b.insight_id===draft.insightRecord?.insight_id&&b.status==='active');
   function finalizeInsight(){
    if(draft.insightRecord){focusLight=null;render();return}
    if(journeyPhase!=='completed'||draft.readingJourney?.status!=='completed'||!archivedReadingReady()){
@@ -730,7 +730,38 @@ function stageReading(){
   }
   function lightField(){
    const insight=draft.insightRecord,selected=LIGHTS.find(l=>l[0]===focusLight);
-   const relations=graphRelations();
+   const relations=graphRelations(),bridges=graphBridges();
+   const others=relations.filter(r=>r.light_type!==focusLight);
+   const titleFor=type=>{const node=LIGHTS.find(l=>l[0]===type);return node?node[1]+' · '+node[2]:'其他方向'};
+   const history=selected?relations.filter(r=>r.light_type===focusLight).map(r=>{
+    const connected=bridges.filter(b=>b.from_relation_id===r.relation_id||b.to_relation_id===r.relation_id)
+     .map(b=>relations.find(other=>other.relation_id===
+       (b.from_relation_id===r.relation_id?b.to_relation_id:b.from_relation_id)))
+     .filter(Boolean);
+    return '<div class="gs-light-history-item'+(focusRelationId===r.relation_id?' is-target':'')+
+     '" data-relation-id="'+escape(r.relation_id)+'">'+
+     '<p>'+escape(r.to_ref)+'</p><small>'+escape(datetime(r.created_at))+' · 来自中心「领」</small>'+
+     (connected.length?'<div class="gs-light-cross-links" aria-label="与其他维度的已存联系">'+
+       '<span>已关联：</span>'+connected.map(target=>
+         '<button type="button" class="gs-smallbutton" data-action="light-follow" data-relation-id="'+escape(target.relation_id)+'" '+
+         'title="前往'+escape(titleFor(target.light_type))+'">'+escape(titleFor(target.light_type))+' →</button>'
+       ).join('')+'</div>':'')+
+     lightGraph.events.filter(ev=>ev.relation_id===r.relation_id&&ev.direction==='inbound').map(ev=>
+       '<p class="gs-light-echo">↳ 本人记下的回应（未经对方核验）：'+escape(ev.payload?.source||'')+'</p>').join('')+
+     (others.length?
+       '<div class="gs-light-bridge-controls"><label class="gs-field">将这条记录联系到另一维已有的记录'+
+       '<select data-light-bridge-target aria-label="选择另一维度中的一条记录"><option value="">选择另一维的记录…</option>'+
+       others.map(other=>'<option value="'+escape(other.relation_id)+'">'+
+         escape(titleFor(other.light_type)+' · '+String(other.to_ref||'').slice(0,36))+'</option>').join('')+
+       '</select></label><button class="gs-smallbutton" type="button" data-action="light-bridge" data-relation-id="'+escape(r.relation_id)+'">建立双向联系</button></div>':
+       '<p class="gs-light-hint">想把它与其他维度联系起来？先点击另一维，写下一条真实记录，再回来建立联系。</p>')+
+     '<div class="gs-light-inbound"><label class="gs-field">如确实收到对方回应，可在此自行记下（未经平台核验）'+
+     '<textarea rows="2" maxlength="1200" data-field="inboundNote" data-relation-id="'+escape(r.relation_id)+'" '+
+      'placeholder="仅记录确实发生的回应，不会自动向对方发送">'+
+      escape(draft.lightDraft?.['reply:'+r.relation_id]||'')+'</textarea></label>'+
+     '<button class="gs-smallbutton" type="button" data-action="light-reply" data-relation-id="'+escape(r.relation_id)+'">记下收到的回应</button></div>'+
+     '</div>';
+   }).join(''):'';
    return '<section class="gs-light-panel" aria-label="七光关系场">'+
     '<div class="gs-light-orbit" data-focus="'+escape(focusLight||'')+'">'+
      '<button type="button" class="gs-light-center '+(insight?'is-lit':'')+'" data-action="'+(insight?'light-reset':'finalize-insight')+'" aria-label="'+(insight?'返回七光全景':'点亮领受')+'">领</button>'+
@@ -741,15 +772,11 @@ function stageReading(){
       '" title="'+escape(name)+'" aria-label="'+escape(name)+'" aria-pressed="'+(focusLight===type)+'">'+word+'</button>').join(''):'')+
      '</div>'+
      (!insight?'<p class="gs-light-copy">听见 · 于我。准备好时，轻触中心的「领」。</p>':
-      !selected?'<p class="gs-light-copy">中心不失 · 原地展开。触碰其中一光，关系便能生长。</p>':
+      !selected?'<p class="gs-light-copy">中心不失 · 六个方向自由展开。点亮其中一维，记下关系，再与其他维彼此联系；无需逐项完成。</p>':
       '<div class="gs-light-detail"><p>'+escape(selected[3])+'</p>'+
        '<label class="gs-field">一次真实的连接<textarea rows="3" maxlength="1200" data-field="lightNote" placeholder="记录真实的人、经文、祷告或行动……">'+escape(draft.lightDraft?.[focusLight]||'')+'</textarea></label>'+
        '<button class="gs-smallbutton" type="button" data-action="light-add">记下连接</button>'+
-       (relations.some(r=>r.light_type===focusLight)?'<div class="gs-light-history">'+
-       relations.filter(r=>r.light_type===focusLight).map(r=>'<div class="gs-light-history-item"><p>'+escape(r.to_ref)+'</p><small>'+escape(datetime(r.created_at))+'</small>'+
-       lightGraph.events.filter(ev=>ev.relation_id===r.relation_id&&ev.direction==='inbound').map(ev=>'<p class="gs-light-echo">↳ '+escape(ev.payload?.source||'')+'</p>').join('')+
-       '<button class="gs-smallbutton" type="button" data-action="light-reply" data-relation-id="'+escape(r.relation_id)+'">将上方文字记为收到的回应</button></div>').join('')+
-       '</div>':'')+
+       (history?'<div class="gs-light-history" aria-label="本维度已保存的记录和相互联系">'+history+'</div>':'')+
       '</div>')+
     '</section>';
   }
