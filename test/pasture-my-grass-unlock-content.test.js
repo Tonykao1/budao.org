@@ -18,7 +18,7 @@ test('approved V0.4 content is present in the delivered functional zone, not rep
  assert.match(html,/pasture-grass-request-from-shell-v1/);
  const auth=read('pasture-preview/pasture-resident-auth.js');
  assert.match(auth,/const d=await call\(null,'GET'\)/);
- assert.match(auth,/if\(!user\.cardActivated\)/);
+ assert.match(auth,/if\(!user\.cardActivated&&!user\.previewGrassReview\)/);
  assert.match(auth,/pasture-open-grass-after-check-v1/);
  const folio=read('pasture-preview/my-grass-folio-v04.js');
  assert.match(folio,/grassPixelFolio/);
