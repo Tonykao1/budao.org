@@ -101,7 +101,22 @@ test('the guide is a noninteractive progress orientation, not a gamified spiritu
  assert.match(main,/journeyClosure:found\.journeyClosure\|\|null/);
  assert.match(main,/lifeResponsePanel\(\)\+lightField\(\)/);
  assert.match(main,/case 'finish-life-flow':finishLifeFlow\(\)/);
+ assert.match(main,/insight&&draft\.journeyClosure\?LIGHTS\.map/);
+ assert.match(main,/if\(next==='sharing'&&!draft\.journeyClosure&&!legacy\)/);
+ assert.match(main,/rerecordOriginal\|\|!draft\.journeyClosure/);
  assert.match(css,/\.gs-life-flow-track/);
  assert.match(css,/\.gs-life-response/);
  assert.doesNotMatch(flow,/fetch\(|publishPublicReading\(|publishAnonymousInsight\(/);
+});
+test('changing response choices never silently carries prayer words into a proposed action',()=>{
+ const h=harness();
+ h.draft.responseDraft.text='求主帮助我';
+ h.flow.choose('action');
+ assert.equal(h.draft.responseDraft.kind,'action');
+ assert.equal(h.draft.responseDraft.text,'');
+ h.draft.responseDraft.text='试着问候邻居';
+ h.flow.choose('action');
+ assert.equal(h.draft.responseDraft.text,'试着问候邻居');
+ h.flow.choose('quiet');
+ assert.equal(h.draft.responseDraft.text,'');
 });
