@@ -44,4 +44,7 @@ test('self-contained acceptance page is zero-upload and has 16 manual tests',()=
  assert.match(checklist,/打开我的牧草 Preview/);
  assert.doesNotMatch(checklist,/\bfetch\(|\bXMLHttpRequest\b|\blocalStorage\b|sessionStorage\b/);
  assert.match(checklist,/跨设备同步（已知阻断）/);
+ const script=checklist.match(/<script>\s*([\s\S]*?)<\/script>/)?.[1];
+ assert.ok(script,'the reviewer checklist must contain its local interaction script');
+ assert.doesNotThrow(()=>new Function(script),'manual QA page script must be valid JavaScript');
 });
