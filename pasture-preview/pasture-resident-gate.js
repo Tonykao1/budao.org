@@ -24,7 +24,8 @@ function allFeatureButtons(){return [...document.querySelectorAll('.pbtn')]}
 function paint(){
   const authenticated=!!resident?.id;
   document.body.classList.toggle('pasture-resident-authenticated',authenticated);
-  document.body.classList.toggle('pasture-card-activated',canUseGrass());
+  document.body.classList.toggle('pasture-card-activated',resident?.cardActivated===true);
+  document.body.classList.toggle('pasture-grass-review-enabled',resident?.previewGrassReview===true);
   allFeatureButtons().forEach(button=>{
     const locked=!allowed(button);
     button.classList.toggle('pasture-feature-locked',locked);
