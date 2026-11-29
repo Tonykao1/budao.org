@@ -2,6 +2,9 @@
 (function () {
   'use strict';
   const C=window.MyGrassCore, B=window.MyGrassBible;
+  // Phase 1 is PRIVATE ONLY: publishing code stays inactive until a separately
+  // reviewed later-stage release. This is not a remote feature flag.
+  const PHASE1_PRIVATE_ONLY=true;
   const book=document.querySelector('#bookLayer .book-object');
   const entryButton=document.getElementById('grassBookBtn');
   if(!C||!B||!book||!entryButton)return;
@@ -383,6 +386,7 @@ function recorderStatusText(){
   // Only the server can confirm publication and withdrawal. Local records are hints.
   let publicationVerifiedFor='';
   async function reconcilePublication(){
+   if(PHASE1_PRIVATE_ONLY)return;
    if(!draft?.reading?.audioId||!residentAccess()||publicationBusy)return;
    const snapshot=publicationSnapshot(),key=snapshot.owner+':'+snapshot.entryId;
    try{
@@ -417,6 +421,7 @@ function recorderStatusText(){
    writeJson(publicationKey(),all);
   }
   function publicationView(){
+   if(PHASE1_PRIVATE_ONLY)return '';
    if(draft?.readingJourney?.status!=='completed'||!draft.reading?.audioId||rerecordOriginal)return '';
    const existing=localPublication('reading'),other=localPublication('insight');
    const verified=publicationVerifiedFor===scope+':'+draft.id;
@@ -434,6 +439,7 @@ function recorderStatusText(){
     '</section>';
   }
   function insightPublicationView(){
+   if(PHASE1_PRIVATE_ONLY)return '';
    if(!draft?.insightRecord)return '';
    const existing=localPublication('insight'),other=localPublication('reading');
    const verified=publicationVerifiedFor===scope+':'+draft.id;
@@ -447,6 +453,7 @@ function recorderStatusText(){
     '</section>';
   }
   async function commonsAvailable(){
+   if(PHASE1_PRIVATE_ONLY)throw Error('第一阶段只开放私人六维古卷，公共内容不在本期范围。');
    const response=await fetch('/api/pasture-commons?mode=status',{credentials:'include',cache:'no-store'});
    const data=await response.json();
    if(!response.ok||data.enabled!==true)throw Error('共读经卷尚未配置独立试验数据库；没有任何内容被公开。');
@@ -481,6 +488,7 @@ function recorderStatusText(){
    return {voice,receiptId:receipt.receiptId};
   }
   async function publishPublicReading(withAudio){
+   if(PHASE1_PRIVATE_ONLY){tell('第一阶段只开放私人六维古卷。');return}
    if(publicationBusy||localPublication('reading')||localPublication('insight'))return;
    if(!draft?.reading?.audioId||draft.readingJourney?.status!=='completed'||rerecordOriginal){
     tell('请先完成本人录音并收入古卷。');return;
@@ -529,6 +537,7 @@ function recorderStatusText(){
    finally{publicationBusy=false;if(samePublicationSnapshot(snap))render()}
   }
   async function publishAnonymousInsight(){
+   if(PHASE1_PRIVATE_ONLY){tell('第一阶段只开放私人六维古卷。');return}
    if(publicationBusy||localPublication('insight')||localPublication('reading')||!draft?.insightRecord)return;
    const text=C.trim(microDraft);
    if(!text||C.count(text)>80){tell('请先审阅上方文字，匿名发表最多80字。');return}
@@ -829,7 +838,7 @@ function stageReading(){
     '<main class="gs-stage">'+(archiveOpen?
       '<div class="gs-grid gs-archive-only"><section class="gs-panel"><h3>个人古卷</h3>'+insertArchiveText()+'</section></div>':
       tab==='reading'?stageReading():tab==='reflection'?stageReflection():stageSharing())+'</main>'+
-    '<footer class="gs-foot"><span>本机私密 · 文字与当前稿可导出 · 原声另存</span>'+
+    '<footer class="gs-foot"><span>第一阶段私人古卷 · 目前仅本机保存，尚未提供跨设备云端备份 · 原声请另行导出</span>'+
     '<div class="gs-actions">'+
     '<button class="gs-smallbutton" type="button" data-action="download-audio" '+(!draft?.reading?.audioId||!!rerecordOriginal||['arming','recording','paused','finalizing'].includes(journeyPhase)?'disabled':'')+'>保存原声</button>'+
     '<button class="gs-smallbutton" type="button" data-action="export">导出档案</button>'+
