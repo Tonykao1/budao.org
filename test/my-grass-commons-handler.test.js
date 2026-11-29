@@ -29,7 +29,8 @@ function previewEnv(fn){
 function fakeData(){
  const state={account:AUTHOR,records:[],receipts:[],schemaStatements:[]};
  const sql={async query(query,args=[]){
-  if(/^(CREATE|ALTER)\b/i.test(query)){state.schemaStatements.push(query);return []}
+  if(query.includes('FROM pasture_commons_schema_version'))return [{version:1}];
+  if(/^(CREATE|ALTER)\b/i.test(query))throw Error('Runtime DDL forbidden');
   if(query.includes('FROM pasture_audio_receipts_v1')){
    if(query.startsWith('SELECT'))return state.receipts.filter(r=>
     query.includes('sha256=$3')?
@@ -146,7 +147,7 @@ test('authenticated mine shows only own records, and server revocation works acr
  assert.equal(state.records[0].status,'WITHDRAWN');
  response=await call(api,{url:'/api/pasture-commons?mode=mine&entry=entry01'});
  assert.equal(response.object.items[0].status,'WITHDRAWN');
- assert.equal(state.schemaStatements.some(q=>q.includes('UNIQUE INDEX')&&q.includes('owner_id,entry_id')),true);
+ assert.equal(state.schemaStatements.length,0,'application never modifies database schema at runtime');
 }));
 test('an authenticated user cannot publish an anonymous insight using another person’s recording receipt',()=>previewEnv(async()=>{
  const {sql,state}=fakeData(),insight=seedInsight(state,AUTHOR),api=mockApi(sql,state);
