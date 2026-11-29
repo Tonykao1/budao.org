@@ -58,7 +58,7 @@
   }}
   let scope='',key='',draft,entries=[],micros=[],tab='reading',archiveOpen=false,editingSavedId=null;
   let recorder=null,recordStream=null,recordChunks=[],recordStart=0,recordLimit=null,activeAudioURL=null,activePlayer=null;
-  let audioPending=false,notice='',lightGraph={relations:[],events:[]},focusLight=null;
+  let audioPending=false,notice='',lightGraph={relations:[],events:[],bridges:[]},focusLight=null,focusRelationId=null;
   // DSP controls are transient audition settings, never archive mutations.
   let denoiseEnabled=false,denoiseStrength=35,denoiseMonitor=null,denoiseRequest=0;
   let denoisePending=null;
@@ -186,8 +186,10 @@
    draft.insightDraft=draft.insightRecord?{heardText:draft.insightRecord.heard_text,todayText:draft.insightRecord.today_text}:(draft.insightDraft||{heardText:'',todayText:''});
    draft.lightDraft=draft.lightDraft||{};
    const storedGraph=getJson(names.graph,null);
-   lightGraph={relations:Array.isArray(storedGraph?.relations)?storedGraph.relations:[],events:Array.isArray(storedGraph?.events)?storedGraph.events:[]};
-   focusLight=null;
+   lightGraph={relations:Array.isArray(storedGraph?.relations)?storedGraph.relations:[],
+     events:Array.isArray(storedGraph?.events)?storedGraph.events:[],
+     bridges:Array.isArray(storedGraph?.bridges)?storedGraph.bridges:[]};
+   focusLight=null;focusRelationId=null;
    // One-time import of a previously saved 48-character parchment note.
    // Its Scripture text/audio are unknown and are NOT fabricated.
    if(!getStored(names.legacy)&&scope!=='unassigned-preview'){
@@ -272,7 +274,7 @@
     tell('请先完成读经，并确认原声与经文已收入个人古卷。若归档失败，可在读经页点击「重试归档」。');return;
    }
    if(next==='sharing'&&!draft.insightRecord&&!legacy){tell('请先写下领受，并点亮中心「领」。');return}
-   focusLight=null;closeBibleNav();tab=next;archiveOpen=false;render();
+   focusLight=null;focusRelationId=null;closeBibleNav();tab=next;archiveOpen=false;render();
   }
 
   async function enterReflection(){
@@ -656,6 +658,7 @@ function stageReading(){
   ]);
   const insightText=()=>draft.insightDraft||{heardText:'',todayText:''};
   const graphRelations=()=>lightGraph.relations.filter(r=>r.insight_id===draft.insightRecord?.insight_id);
+  const graphBridges=()=>lightGraph.bridges.filter(b=>b.insight_id===draft.insightRecord?.insight_id&&b.status==='active');
   function finalizeInsight(){
    if(draft.insightRecord){focusLight=null;render();return}
    if(journeyPhase!=='completed'||draft.readingJourney?.status!=='completed'||!archivedReadingReady()){
@@ -679,22 +682,50 @@ function stageReading(){
    try{
     const rel=C.createLightRelation(draft.insightRecord,focusLight,draft.lightDraft?.[focusLight],randomId(),iso());
     const ev=C.createLightEvent(rel,randomId(),randomId(),'internal',{visibility:'private'},iso());
-    const updated={relations:[...lightGraph.relations,rel],events:[...lightGraph.events,ev]};
+    const updated={...lightGraph,relations:[...lightGraph.relations,rel],events:[...lightGraph.events,ev]};
     writeJson(persistentKeys().graph,updated);
     lightGraph=updated;draft.lightDraft[focusLight]='';persistDraft();render();pulseLight(focusLight);
     tell('已将这一次连接记入个人古卷；不会自动发送给任何人。');
    }catch(e){tell(e.message||String(e))}
   }
+  function addLightBridge(fromId,toId){
+   if(!draft.insightRecord||!focusLight)return;
+   const relations=graphRelations();
+   const from=relations.find(r=>r.relation_id===fromId),to=relations.find(r=>r.relation_id===toId);
+   if(!from||!to||from.light_type!==focusLight||from.light_type===to.light_type){
+    tell('请从当前维度的一条记录，选择另一维度已有的真实记录。');return;
+   }
+   if(graphBridges().some(b=>
+    (b.from_relation_id===fromId&&b.to_relation_id===toId)||
+    (b.from_relation_id===toId&&b.to_relation_id===fromId))){
+    tell('两条记录已经建立联系。');return;
+   }
+   try{
+    const bridge=C.createLightBridge(draft.insightRecord,from,to,randomId(),iso());
+    const updated={...lightGraph,bridges:[...lightGraph.bridges,bridge]};
+    writeJson(persistentKeys().graph,updated);
+    lightGraph=updated;focusRelationId=fromId;render();pulseLight(focusLight);
+    tell('两个维度的记录已经建立双向联系，可从任一维返回另一维；仍仅保存在私人古卷。');
+   }catch(e){tell(String(e.message||e))}
+  }
+  function followLightBridge(relationId){
+   if(!draft.insightRecord)return;
+   const relation=graphRelations().find(r=>r.relation_id===relationId);
+   if(!relation){tell('这条联系已不在当前领受中。');return}
+   focusLight=relation.light_type;focusRelationId=relationId;render();
+   const target=[...root.querySelectorAll('.gs-light-history-item')].find(node=>node.dataset.relationId===relationId);
+   if(target?.scrollIntoView)target.scrollIntoView({block:'nearest',behavior:'smooth'});
+  }
   function addInboundEvent(relationId){
    const relation=graphRelations().find(r=>r.relation_id===relationId);
    if(!relation)return;
    try{
-    const reply=String(draft.lightDraft?.[focusLight]||'').trim();
+    const reply=String(draft.lightDraft?.['reply:'+relationId]||'').trim();
     const ev=C.createInboundEvent(draft.insightRecord,relation,reply,randomId(),randomId(),iso());
-    const updated={relations:lightGraph.relations,events:[...lightGraph.events,ev]};
+    const updated={...lightGraph,events:[...lightGraph.events,ev]};
     writeJson(persistentKeys().graph,updated);
-    lightGraph=updated;draft.lightDraft[focusLight]='';persistDraft();render();pulseLight(focusLight);
-    tell('收到的回应已记录，原来的领受文字不被改写。');
+    lightGraph=updated;delete draft.lightDraft['reply:'+relationId];persistDraft();render();pulseLight(focusLight);
+    tell('已记下本人所述的收到回应；尚未由对方核验。中心领受原文不变。');
    }catch(e){tell(e.message||String(e))}
   }
   function lightField(){
@@ -1239,7 +1270,7 @@ async function startOrStopRecording(){
     reflection:found.reflection?.text||'',insightRecord:found.insightRecord||null,
     insightDraft:found.insightRecord?{heardText:found.insightRecord.heard_text,todayText:found.insightRecord.today_text}:{heardText:'',todayText:''},
     journeyClosure:found.journeyClosure||null,lightDraft:{}};
-   focusLight=null;
+   focusLight=null;focusRelationId=null;
    journey=draft.readingJourney;journeyPhase=journey?.status==='completed'?'completed':'idle';C.setRuntimeReadingJourney(journey);emitJourneyState();
    editingSavedId=found.id;microDraft='';persistDraft();archiveOpen=false;tab='reading';
    publicationVerifiedFor='';tell('已翻开 '+found.scripture.reference+' 的灵修档案。');render();void reconcilePublication();
@@ -1247,7 +1278,7 @@ async function startOrStopRecording(){
   function openNewEntry(){
    if(recorder?.state==='recording'||['arming','recording','paused','finalizing'].includes(journeyPhase)){tell('请先结束今日读经。');return}
    clearPlayer();rerecordOriginal=null;draft=emptyDraft(refFromOriginal());journey=null;journeyPhase='idle';journeyFinalMs=0;C.setRuntimeReadingJourney(null);emitJourneyState();editingSavedId=null;microDraft='';
-   focusLight=null;archiveOpen=false;tab='reading';publicationVerifiedFor='';persistDraft();tell('已开启新的一份牧草；既有档案不会被覆盖。');render();
+   focusLight=null;focusRelationId=null;archiveOpen=false;tab='reading';publicationVerifiedFor='';persistDraft();tell('已开启新的一份牧草；既有档案不会被覆盖。');render();
   }
   async function saveMicro(){
    const origin=getEntry();
@@ -1516,6 +1547,12 @@ async function startOrStopRecording(){
    }else if(field==='reflection'){draft.reflection=v;persistDraft()}
    else if((field==='heardText'||field==='todayText')&&!draft.insightRecord){draft.insightDraft=draft.insightDraft||{heardText:'',todayText:''};draft.insightDraft[field]=v;persistDraft()}
    else if(field==='lightNote'&&focusLight){draft.lightDraft=draft.lightDraft||{};draft.lightDraft[focusLight]=v;persistDraft()}
+   else if(field==='inboundNote'&&draft.insightRecord&&!draft.insightRecord.legacy){
+    const id=String(e.target.dataset.relationId||'');
+    if(graphRelations().some(r=>r.relation_id===id)){
+     draft.lightDraft=draft.lightDraft||{};draft.lightDraft['reply:'+id]=v;persistDraft()
+    }
+   }
    else if(e.target.id==='gsMicroText'){
     microDraft=v;const node=$('#gsMicroCount');if(node)node.textContent=C.count(v)+' / 80字';
    }
@@ -1601,9 +1638,11 @@ async function startOrStopRecording(){
     case 'export':exportTextArchive();break;
     case 'save':saveEntry();break;
     case 'finalize-insight':finalizeInsight();break;
-    case 'light-focus':if(draft.insightRecord){focusLight=b.dataset.light;render()}break;
-    case 'light-reset':focusLight=null;render();break;
+    case 'light-focus':if(draft.insightRecord){focusLight=b.dataset.light;focusRelationId=null;render()}break;
+    case 'light-reset':focusLight=null;focusRelationId=null;render();break;
     case 'light-add':addLightRelation();break;
+    case 'light-bridge':addLightBridge(b.dataset.relationId,b.closest('.gs-light-history-item')?.querySelector('select[data-light-bridge-target]')?.value);break;
+    case 'light-follow':followLightBridge(b.dataset.relationId);break;
     case 'light-reply':addInboundEvent(b.dataset.relationId);break;
     case 'next-reflection':await enterReflection();break;
     case 'retry-reading-archive':await retryReadingArchive();break;
@@ -1663,8 +1702,8 @@ async function startOrStopRecording(){
    releaseJourneyStream();
    try{if(recorder?.state==='recording')recorder.stop()}catch(e){}
    clearPlayer();
-   scope='';key='';draft=null;entries=[];micros=[];lightGraph={relations:[],events:[]};publicationVerifiedFor='';
-   rerecordOriginal=null;journey=null;C.setRuntimeReadingJourney(null);focusLight=null;tab='reading';archiveOpen=false;
+   scope='';key='';draft=null;entries=[];micros=[];lightGraph={relations:[],events:[],bridges:[]};publicationVerifiedFor='';
+   rerecordOriginal=null;journey=null;C.setRuntimeReadingJourney(null);focusLight=null;focusRelationId=null;tab='reading';archiveOpen=false;
    document.body.classList.remove('grassbook-open');
    document.getElementById('skyZone')?.classList.remove('book-open');
    entryButton.classList.remove('grass-active');
