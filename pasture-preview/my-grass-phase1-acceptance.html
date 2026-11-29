@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>我的牧草｜第一阶段验收</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:#faf8f2;color:#4c402e;margin:0}
+main{max-width:850px;margin:auto;padding:22px 15px 55px}h1{font:600 32px/1.3 STKaiti,KaiTi,serif;margin:0 0 10px}h2{font-size:17px;margin:0 0 6px}
+.subtle{color:#766b5b;font-size:13px}.notice{background:#f1e9d7;border:1px solid #d6c3a1;padding:13px 16px;border-radius:7px;margin:20px 0}
+button,a.action{background:#fffaf0;border:1px solid #8c7656;padding:9px 13px;border-radius:6px;color:#493b2c;font:inherit;cursor:pointer;text-decoration:none;display:inline-block}
+button:focus-visible,a:focus-visible{outline:3px solid #987b4b;outline-offset:3px}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin:18px 0}.case{background:white;padding:14px;border:1px solid #ded5c5;border-radius:8px;margin:11px 0}.case p{margin:4px 0;font-size:13px}
+.status{display:flex;gap:8px;flex-wrap:wrap;border:0;padding:10px 0 0;margin:0}.status label{border:1px solid #d5c5ad;border-radius:5px;padding:5px 9px;cursor:pointer;font-size:12px}.status input{accent-color:#786144}.status label:has(input:checked){background:#ebe0ce}
+.stats{background:#f2ebdc;padding:10px 12px;border-radius:5px;font-weight:600}.report{width:100%;height:250px;font:12px/1.5 monospace;border:1px solid #d7c9b0;padding:11px}
+@media(max-width:550px){h1{font-size:25px}.actions>*{flex:1;text-align:center}}
+</style></head><body><main>
+<p class="subtle">第一阶段 · 范围冻结 · 个人审看</p><h1>我的牧草｜第一阶段验收</h1>
+<p>经文 → 本人原声／默录 → 领受「领」 → 传、忆、连、求、行、去 → 私人古卷。</p>
+<div class="notice"><strong>这是验收候选，不是正式上线通知。</strong>
+<p>本页不会读取、上传或保存你的古卷、祷告、原声和账号。勾选结果只保存在当前页面内存，刷新即清空。</p>
+<p><strong>已知阻断：</strong>私人文字和录音当前主要保存在本浏览器，跨设备云端恢复尚未完成。正式上线前必须解决并验收。</p></div>
+<div class="actions"><a class="action" href="/pasture-preview/" target="_blank" rel="noopener noreferrer">打开我的牧草 Preview</a>
+<button type="button" id="copy">复制验收结果</button><button type="button" id="reset">清空结果</button></div>
+<p id="stats" class="stats" role="status" aria-live="polite">未测试 16 项</p>
+<div id="cases"></div><h2>验收结果摘要</h2>
+<p class="subtle">复制下面的摘要反馈即可；不要附上个人祷告、真实音频、邮箱或卡密。</p>
+<textarea class="report" id="report" readonly aria-label="验收结果文本"></textarea>
+<p class="subtle">只有全部关键项实际通过、无 P0/P1 缺陷且由审看人明确确认后，才可以考虑第一阶段受控上线。公共发表不在第一阶段。</p>
+</main>
+<script>
+(()=>{'use strict';
+const list=[
+['01','本人登录与退出','只有获准账号能进入；退出后不可见私人古卷'],
+['02','一节经文朗读与默录','完成真实录音、经节绑定、不评分'],
+['03','一章阅读与逐节重录','可暂停恢复、按节重录而非整章强制重录'],
+['04','原声、1U与2U DSP','可试听，不改写私人原声母本'],
+['05','经文与原声归档','保存成功后才可进入领受，失败有恢复办法'],
+['06','中心「领」','一句真实领受即可形成，空白不假完成'],
+['07','六维展开','仅传、忆、连、求、行、去；无强制附加任务'],
+['08','维度互联','两维之间可建立双向关系并返回原始领受'],
+['09','历史与回应','维度历史可追溯；他人回应注明本人记录、未经核验'],
+['10','同浏览器重开','刷新与重新登录后文字、原声与六维完整恢复'],
+['11','跨设备同步（已知阻断）','换设备后恢复同一私人古卷与原声音频'],
+['12','双账号隔离','A不能查看或覆盖B的私人资料'],
+['13','独立备份恢复','文字、六维和原声可安全导出且验证恢复'],
+['14','存储与断网异常','拒绝权限或存储失败时不得假称成功'],
+['15','公共发表隔离','记下领受与六维不会自动向公共数据库发表'],
+['16','移动端、隐私及版权','手机能用；保存位置、版权和删除边界清楚']
+];
+const state=new Map(),host=document.getElementById('cases'),summary=document.getElementById('stats'),output=document.getElementById('report');
+const options=[['pending','未测试'],['pass','通过'],['fail','失败'],['block','受阻']];
+for(const item of list){
+ const id='P1-'+item[0],article=document.createElement('section');article.className='case';
+ const title=document.createElement('h2');title.textContent=id+'｜'+item[1];article.append(title);
+ const desc=document.createElement('p');desc.textContent='通过标准：'+item[2];article.append(desc);
+ const field=document.createElement('fieldset');field.className='status';field.setAttribute('aria-label',id+' 的验收状态');
+ for(const choice of options){const lab=document.createElement('label'),input=document.createElement('input');input.type='radio';input.name=id;input.value=choice[0];input.checked=choice[0]==='pending';input.addEventListener('change',()=>{state.set(id,choice[0]);render()});lab.append(input,document.createTextNode(' '+choice[1]));field.append(lab)}
+ article.append(field);host.append(article)
+}
+function render(){
+ const counts={pending:0,pass:0,fail:0,block:0};
+ list.forEach(x=>counts[state.get('P1-'+x[0])||'pending']++);
+ summary.textContent='通过 '+counts.pass+' ｜ 失败 '+counts.fail+' ｜ 受阻 '+counts.block+' ｜ 未测试 '+counts.pending;
+ const lines=['我的牧草第一阶段｜人工验收','日期：'+new Date().toLocaleString('zh-CN'),'设备与浏览器：〔请补充〕'];
+ for(const item of list){const current=state.get('P1-'+item[0])||'pending';lines.push('P1-'+item[0]+' '+item[1]+'：'+options.find(x=>x[0]===current)[1]);}
+ lines.push('结果：'+summary.textContent);
+ lines.push(counts.pass===list.length?'全部项目已勾选通过，仍需真实证据复核与人工授权':'尚不满足正式上线准入要求');
+ output.value=lines.join('\n');
+}
+document.getElementById('reset').addEventListener('click',()=>{
+ state.clear();document.querySelectorAll('input[value="pending"]').forEach(i=>{i.checked=true});render()
+});
+document.getElementById('copy').addEventListener('click',async()=>{
+ try{await navigator.clipboard.writeText(output.value);document.getElementById('copy').textContent='已复制'}
+ catch(_){output.focus();output.select();document.getElementById('copy').textContent='请手动复制'}
+});
+render();
+})();
+</script></body></html>
