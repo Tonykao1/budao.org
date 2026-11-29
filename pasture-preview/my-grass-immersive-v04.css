@@ -570,3 +570,16 @@ body.grassbook-open #grassBookCanvas,body.grassbook-open .book-text{display:none
 #grassWorkspace .gs-publication-choice button:disabled{opacity:.55;cursor:default}
 #grassWorkspace .gs-publication-choice a{display:inline-block;margin:8px 0 0;color:#705029;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:650px){#grassWorkspace .gs-publication-choice{padding:12px 4px}#grassWorkspace .gs-publication-choice button{flex:1}}
+
+/* Six existing axes remain unchanged; these controls connect saved relations
+   without adding a stage, score or new axis to the original centered orbit. */
+#grassWorkspace .gs-light-history-item.is-target{outline:1px solid rgba(147,128,76,.6);outline-offset:3px;border-radius:4px}
+#grassWorkspace .gs-light-cross-links{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:9px 0;color:#826f4c;font:12px/1.5 "PingFang SC",sans-serif}
+#grassWorkspace .gs-light-cross-links .gs-smallbutton{font-size:11px;max-width:100%;white-space:normal;text-align:left}
+#grassWorkspace .gs-light-bridge-controls{margin:12px 0 8px;padding:8px 0;border-top:1px dotted rgba(124,102,70,.3);display:grid;gap:8px}
+#grassWorkspace .gs-light-bridge-controls select{display:block;width:100%;max-width:100%;margin-top:6px;min-height:36px;padding:6px;background:rgba(253,247,224,.85);border:1px solid #b5a27e;border-radius:4px;color:#59452b;font-size:12px}
+#grassWorkspace .gs-light-hint{font:12px/1.6 "PingFang SC",sans-serif!important;color:#827052!important}
+#grassWorkspace .gs-light-inbound{margin:10px 0 0;border-top:1px dotted rgba(124,102,70,.3);padding-top:10px}
+#grassWorkspace .gs-light-inbound textarea{min-height:52px;font-size:12px}
+#grassWorkspace .gs-light-inbound .gs-smallbutton{margin-top:7px}
+#grassWorkspace .gs-light-cross-links button:focus-visible,#grassWorkspace .gs-light-bridge-controls button:focus-visible,#grassWorkspace .gs-light-inbound button:focus-visible{outline:2px solid #9d865b;outline-offset:2px}
