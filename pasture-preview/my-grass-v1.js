@@ -1420,11 +1420,21 @@ async function startOrStopRecording(){
       draft.reading={audioId,mimeType:blob.type,size:blob.size,durationSeconds:journeyFinalMs/1000};
       draft.scripture.reference=journey.reference;draft.scripture.translation=journey.translation;
       draft.scripture.verifiedAgainstRecording=false;
-      journeyPhase='completed';journeyError='';C.setRuntimeReadingJourney(journey);
-      // Synchronously update the actual selected scripture text and verse IDs
-      // before saveEntry snapshots the full reading into the personal archive.
-      emitJourneyState();
-      const archived=saveEntry();
+      // Keep the real completed audio/timeline in the private draft even if
+      // the chapter fetch or archive write fails. A refresh can then retry.
+      journeyPhase='finalizing';journeyError='';C.setRuntimeReadingJourney(journey);
+      persistDraft();emitJourneyState();
+      let archived=null,archiveProblem='';
+      try{
+       await alignRecordedPassage(journey);
+       if(attemptId!==journeyAttemptToken||!residentAccess()||scope!==residentScope()||
+          draft?.reading?.audioId!==audioId)return;
+       journeyPhase='completed';emitJourneyState();
+       archived=saveEntry();
+      }catch(error){
+       archiveProblem=String(error.message||error);
+       journeyPhase='completed';emitJourneyState();
+      }
       if(!archived&&previousDraft){
        // Keep old draft but clear rejected completed take, so the first verse
        // becomes selectable again on another retry.
@@ -1442,7 +1452,7 @@ async function startOrStopRecording(){
        }
       }
       emitJourneyState();render();
-      tell(archived?'今日读经已封存到个人古卷：'+journey.reference+'。可以回听，或继续默想。':'原声已存于本机，但尚未完成古卷归档。请稍后重试。');
+      tell(archived?'今日读经已封存到个人古卷：'+journey.reference+'。可以回听，确认后进入领受。':'本人原声已保留，但古卷尚未完成归档：'+(archiveProblem||'请检查本机存储')+'。请点击「重试归档」，成功后才能进入领受。');
      }catch(e){journeyFail('保存本次读经失败：'+String(e.message||e))}
     };
     journeyRecorder.start(250);
