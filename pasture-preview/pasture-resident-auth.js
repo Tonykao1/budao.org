@@ -60,15 +60,15 @@ async function refreshCardEntitlement(options={}){
    if(options.openGrass){
     if(!user){emailView();pop('请先验证牧场邮箱');return}
     if(!user.sheep){pop('请先捏羊，成为牧场居民');return}
-    if(!user.cardActivated){pop(d.card?.status==='ISSUED'?'步道卡已发行，尚未激活。请到步道卡输入卡密。':'步道卡尚未激活，请先完成发行与核销。');return}
+    if(!user.cardActivated&&!user.previewGrassReview){pop(d.card?.status==='ISSUED'?'步道卡已发行，尚未激活。请到步道卡输入卡密。':'步道卡尚未激活，也没有个人审看授权。');return}
     // The gate is updated synchronously by apply(). Never open from an
     // unvalidated server response or from the card overlay.
     const gate=live?.contentWindow?.PastureResidentGate;
     if(gate?.canUseGrass?.()===true)
      live.contentWindow.dispatchEvent(new CustomEvent('pasture-open-grass-after-check-v1'));
     else pop('牧草权限仍在同步，请重新点击。');
-   }else if(!options.quiet&&user?.cardActivated){
-    pop('服务器已确认：步道卡激活，「我的牧草」已开放');
+   }else if(!options.quiet&&(user?.cardActivated||user?.previewGrassReview)){
+    pop(user?.cardActivated?'服务器已确认：步道卡激活，「我的牧草」已开放':'服务器已确认：个人审看权限，仅限当前 Preview');
    }
   }catch(e){if(!options.quiet)pop('暂时无法同步服务器牧场权限，请检查网络后重试')}
  })();
