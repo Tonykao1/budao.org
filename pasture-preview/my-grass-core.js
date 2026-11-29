@@ -381,7 +381,7 @@
     if(!insight?.insight_id||insight.status!=='active'||!relation||relation.insight_id!==insight.insight_id)
       throw Error('外部回应必须指向已存在的领受关系。');
     if(!trim(source))throw Error('外部回应来源不能为空。');
-    return Object.freeze({...createLightEvent(relation,id,eventGroupId,'inbound',{source:trim(source)},timestamp),event_type:'external-response'});
+    return Object.freeze({...createLightEvent(relation,id,eventGroupId,'inbound',{source:trim(source),self_reported:true,verified:false},timestamp),event_type:'external-response'});
   }
   // Local portable text snapshot. NOT remote backup: original audio blobs
   // remain in IndexedDB and must be exported separately.
