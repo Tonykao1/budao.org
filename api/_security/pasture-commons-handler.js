@@ -40,14 +40,9 @@ async function residentFor(req){
 }
 async function prepare(sql){
  if(prepared)return;
- await sql.query("CREATE TABLE IF NOT EXISTS pasture_audio_receipts_v1 (id uuid PRIMARY KEY, owner_id uuid NOT NULL, audio_id text NOT NULL, entry_id text NOT NULL, reference text NOT NULL, sha256 text NOT NULL, journey_digest text, bytes integer NOT NULL CHECK (bytes>0 AND bytes<=2097152), created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(owner_id,audio_id,sha256))");
- await sql.query("ALTER TABLE pasture_audio_receipts_v1 ADD COLUMN IF NOT EXISTS entry_id text");
- await sql.query("ALTER TABLE pasture_audio_receipts_v1 ADD COLUMN IF NOT EXISTS journey_digest text");
- await sql.query("CREATE TABLE IF NOT EXISTS pasture_commons_v1 (id uuid PRIMARY KEY, owner_id uuid NOT NULL, kind text NOT NULL CHECK (kind IN ('reading','insight')), entry_id text NOT NULL, audio_id text NOT NULL, scripture_reference text NOT NULL, translation text NOT NULL DEFAULT '', voice text NOT NULL CHECK (voice IN ('SPOKEN','SILENT','NONE')), public_text text NOT NULL DEFAULT '', audio_data bytea, audio_mime text, audio_size integer, consent_version text NOT NULL, status text NOT NULL DEFAULT 'PUBLISHED' CHECK (status IN ('PUBLISHED','WITHDRAWN')), created_at timestamptz NOT NULL DEFAULT now(), withdrawn_at timestamptz, UNIQUE(owner_id,entry_id))");
- // Guarantees that even concurrent requests cannot connect a public voice with an anonymous insight.
- // Never release the source entry key after withdrawal: the public may have cached the prior content.
- await sql.query("CREATE UNIQUE INDEX IF NOT EXISTS pasture_commons_entry_once_v1 ON pasture_commons_v1 (owner_id,entry_id)");
- await sql.query("CREATE INDEX IF NOT EXISTS pasture_commons_public_ref_v1 ON pasture_commons_v1 (scripture_reference,kind,created_at DESC) WHERE status='PUBLISHED'");
+ // DDL belongs to versioned, owner-run migrations, not runtime application requests.
+ const rows=await sql.query("SELECT version FROM pasture_commons_schema_version WHERE singleton=true LIMIT 1");
+ if(rows.length!==1||Number(rows[0].version)!==1)throw Error('commons_schema_version_mismatch');
  prepared=true;
 }
 function bodyOf(req){
@@ -148,7 +143,7 @@ async function handle(req,res){
     return sendJson(res,200,{ok:true,id:found[0].id,status:found[0].status,duplicate:true});
    }
    const id=crypto.randomUUID();
-   await sql.query("INSERT INTO pasture_commons_v1 (id,owner_id,kind,entry_id,audio_id,scripture_reference,translation,voice,public_text,audio_data,audio_mime,audio_size,consent_version) VALUES ($1,$2,'reading',$3,$4,$5,$6,$7,'',decode($8,'base64'),$9,$10,'v1')",[id,owner.id,entryId,journey.audioId,journey.reference,translation,mode,encoded?encoded.buffer.toString('base64'):'',encoded?encoded.mime:null,encoded?encoded.size:null]);
+   await sql.query("INSERT INTO pasture_commons_v1 (id,owner_id,kind,entry_id,audio_id,scripture_reference,translation,voice,public_text,audio_data,audio_mime,audio_size,consent_version) VALUES ($1,$2,'reading',$3,$4,$5,$6,$7,'',CASE WHEN $8::text IS NULL THEN NULL ELSE decode($8,'base64') END,$9,$10,'v1')",[id,owner.id,entryId,journey.audioId,journey.reference,translation,mode,encoded?encoded.buffer.toString('base64'):null,encoded?encoded.mime:null,encoded?encoded.size:null]);
    return sendJson(res,200,{ok:true,id,status:'PUBLISHED',kind:'reading'});
   }
   if(action==='publish-insight'){
