@@ -798,13 +798,14 @@ function stageReading(){
    return '<section class="gs-light-panel" aria-label="七光关系场">'+
     '<div class="gs-light-orbit" data-focus="'+escape(focusLight||'')+'">'+
      '<button type="button" class="gs-light-center '+(insight?'is-lit':'')+'" data-action="'+(insight?'light-reset':'finalize-insight')+'" aria-label="'+(insight?'返回七光全景':'点亮领受')+'">领</button>'+
-     (insight?LIGHTS.map(([type,word,name,prompt,position])=>
+     (insight&&draft.journeyClosure?LIGHTS.map(([type,word,name,prompt,position])=>
       '<button type="button" class="gs-light-node'+(focusLight&&focusLight!==type?' is-dim':'')+
       (relations.some(r=>r.light_type===type)?' is-linked':'')+(focusLight===type?' is-focused':'')+
       '" data-action="light-focus" data-light="'+type+'" data-position="'+position+
       '" title="'+escape(name)+'" aria-label="'+escape(name)+'" aria-pressed="'+(focusLight===type)+'">'+word+'</button>').join(''):'')+
      '</div>'+
      (!insight?'<p class="gs-light-copy">听见 · 于我。准备好时，轻触中心的「领」。</p>':
+      !draft.journeyClosure?'<p class="gs-light-copy">领受已确立。先完成一次简单回应；六个方向随后自由展开。</p>':
       !selected?'<p class="gs-light-copy">中心不失 · 原地展开。触碰其中一光，关系便能生长。</p>':
       '<div class="gs-light-detail"><p>'+escape(selected[3])+'</p>'+
        '<label class="gs-field">一次真实的连接<textarea rows="3" maxlength="1200" data-field="lightNote" placeholder="记录真实的人、经文、祷告或行动……">'+escape(draft.lightDraft?.[focusLight]||'')+'</textarea></label>'+
@@ -827,7 +828,7 @@ function stageReading(){
      '<div class="gs-insight-writing">'+
       '<label class="gs-field">这段经文里，我听见了什么？<textarea rows="3" data-field="heardText" '+(insight?'disabled':'')+' placeholder="听见……">'+escape(words.heardText||'')+'</textarea></label>'+
       '<label class="gs-field">这与今天的我有什么关系？<textarea rows="4" data-field="todayText" '+(insight?'disabled':'')+' placeholder="今天……">'+escape(words.todayText||'')+'</textarea></label>'+
-      (insight?'<p class="gs-small">领受已经形成；原文保持不变，新的回应从七光继续生长。</p>':(!draft.readingJourney&&draft.reflection?'<p class="gs-small">旧版默想原文（保持不变）</p><div class="gs-note-source">'+escape(draft.reflection)+'</div>':''))+
+      (insight?'<p class="gs-small">领受已经形成；原文保持不变，先完成一次简单回应，再自由延伸六个关系方向。</p>':(!draft.readingJourney&&draft.reflection?'<p class="gs-small">旧版默想原文（保持不变）</p><div class="gs-note-source">'+escape(draft.reflection)+'</div>':''))+
      '</div></section>'+
      '<section class="gs-panel gs-light-stage" aria-label="领受与七光">'+lifeResponsePanel()+lightField()+
       (insight?'<div class="gs-actions"><button type="button" class="gs-smallbutton" data-action="next-sharing">一粒牧草 →</button></div>':'')+
