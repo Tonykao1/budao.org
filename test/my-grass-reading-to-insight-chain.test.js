@@ -34,7 +34,7 @@ function harness(options={}){
  "const C=ctx.C,B=ctx.B, PREFIX=C.STORAGE_PREFIX,iso=()=>'2026-11-29T09:10:00Z',randomId=()=>('insight-'+(ctx.events.length+1));",
  "let scope=ctx.scope,key=PREFIX+'.'+scope,draft=structuredClone(ctx.initial),entries=[],micros=[],editingSavedId=null;",
  "let recorder=null,audioPending=false,journeyPhase='completed',lightGraph={relations:[],events:[]},",
- "focusLight=null,tab='reading',archiveOpen=false,notice='',publicationBusy=false;",
+ "focusLight=null,focusRelationId=null,tab='reading',archiveOpen=false,notice='',publicationBusy=false;",
  "const residentAccess=()=>true,residentScope=()=>ctx.scope;",
  "function getStored(k){return ctx.Memory.get(k)||null}",
  "function setStored(k,v){if(!ctx.canSave)throw Error('quota_rejected');ctx.Memory.set(k,v)}",
