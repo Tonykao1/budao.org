@@ -53,6 +53,7 @@ function demo({hasPrevious=true,confirm=()=>true,mic=async()=>({getTracks:()=>[{
    render=()=>{},persistDraft=()=>{},emitJourneyState=()=>{},emitJourneyTick=()=>{},
    getEntry=()=>entries.find(e=>e.id===draft.id),
    putAudio=async(id,blob)=>{backend.written.push({id,size:blob.size})},
+   alignRecordedPassage=async j=>{draft.scripture.reference=j.reference;draft.scripture.verifiedAgainstRecording=true},
    deleteAudio=async id=>{backend.deleted.push(id)},
    saveEntry=()=>{if(!SAVE_WORKS)return null;entries=[{...draft}];return entries[0]},
    clearPlayer=()=>{},recordingSelectionReady=()=>true,
