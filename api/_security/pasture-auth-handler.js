@@ -4,6 +4,7 @@ const domain = require("./pasture-auth-domain");
 const store = require("./pasture-auth-store");
 const cardSecrets = require("./pasture-card-domain");
 const cardStore = require("./pasture-card-store");
+const reviewEntitlement = require("./pasture-review-entitlement");
 
 module.exports = async function handler(request, response) {
   try {
@@ -103,7 +104,11 @@ async function verifyCode(request, response, body) {
   const sheep = await store.sheepForUser(user.id);
 
   response.setHeader("Set-Cookie", domain.serializeSessionCookie(token, process.env.NODE_ENV !== "test"));
-  return sendJson(response, 200, { ok: true, user: domain.publicUser(user, sheep), needsSheep: !sheep });
+  return sendJson(response, 200, {
+    ok: true,
+    user: {...domain.publicUser(user,sheep),previewGrassReview:reviewEntitlement.isPreviewReviewer(user)},
+    needsSheep:!sheep
+  });
 }
 
 async function saveSheep(request, response, body) {
@@ -156,7 +161,7 @@ async function authenticatedResident(request, withoutSheep = false) {
   const row = await store.sessionByTokenHash(domain.tokenHash(token));
   if (!row) return null;
   const sheep = withoutSheep ? null : await store.sheepForUser(row.user.id);
-  return domain.publicUser(row.user, sheep);
+  return {...domain.publicUser(row.user,sheep),previewGrassReview:reviewEntitlement.isPreviewReviewer(row.user)};
 }
 
 async function sendVerificationEmail(email, code) {
