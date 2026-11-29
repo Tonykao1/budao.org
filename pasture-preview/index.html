@@ -86,7 +86,8 @@
  html=html.slice(0,staleSyncStart)+
    "function syncState(){\n"+
    " const activated=main.contentWindow?.PastureResidentGate?.canUseGrass?.()===true;\n"+
-   " $('phaseText').textContent=activated?'步道卡已激活 · 我的牧草已开放':'步道卡尚未激活 · 请向步道事工申请';\n"+
+   " const realCard=main.contentWindow?.PastureResidentGate?.getResident?.()?.cardActivated===true;\n"+
+   " $('phaseText').textContent=realCard?'步道卡已激活 · 我的牧草已开放':activated?'仅本人审看 · 我的牧草已开放':'步道卡尚未激活 · 请向步道事工申请';\n"+
    " syncReturnButton();\n"+
    "}\n"+
    html.slice(staleSyncEnd);
