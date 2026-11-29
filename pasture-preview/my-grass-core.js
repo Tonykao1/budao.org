@@ -359,6 +359,24 @@
       created_at:timestamp||new Date().toISOString(),payload:payload||{}
     });
   }
+  // Private, explicit cross-dimension edge between two *existing* authored
+  // relations that grew from one and the same original insight.
+  function createLightBridge(insight,from,to,id,timestamp){
+    if(!insight?.insight_id||insight.status!=='active')throw Error('请先形成中心领受。');
+    if(!from?.relation_id||!to?.relation_id||from.insight_id!==insight.insight_id||to.insight_id!==insight.insight_id)
+      throw Error('两个关系必须来自同一份中心领受。');
+    if(!LIGHT_TYPES.includes(from.light_type)||!LIGHT_TYPES.includes(to.light_type)||
+       from.light_type===to.light_type||from.relation_id===to.relation_id)
+      throw Error('请选择另外一个已有的关系方向。');
+    if(!trim(id))throw Error('维度联系必须拥有独立编号。');
+    return Object.freeze({
+      bridge_id:trim(id),insight_id:insight.insight_id,
+      from_relation_id:from.relation_id,to_relation_id:to.relation_id,
+      from_light_type:from.light_type,to_light_type:to.light_type,
+      created_at:timestamp||new Date().toISOString(),status:'active',
+      metadata:{visibility:'private',source:'user-confirmed'}
+    });
+  }
   function createInboundEvent(insight,relation,source,id,eventGroupId,timestamp){
     if(!insight?.insight_id||insight.status!=='active'||!relation||relation.insight_id!==insight.insight_id)
       throw Error('外部回应必须指向已存在的领受关系。');
@@ -395,7 +413,7 @@
     };
   }
   return Object.freeze({
-    LIGHT_TYPES,createInsightRecord,createLightRelation,createLightEvent,createInboundEvent,
+    LIGHT_TYPES,createInsightRecord,createLightRelation,createLightBridge,createLightEvent,createInboundEvent,
     normalizeReadingJourney,startReadingJourney,advanceReadingJourney,completeReadingJourney,journeyVerseAt,setRuntimeReadingJourney,getRuntimeReadingJourney,setReadingJourneyRequired,
     SCHEMA_VERSION,MICRO_LIMIT,STORAGE_PREFIX,PHASES,trim,count,clip,
     validateRef,validateScripture,normalizeReadingSession,beginReadingSession,setReadingSessionEnd,completeReadingSession,
