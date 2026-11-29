@@ -14,7 +14,7 @@ test('first-phase only: unchanged original six, center 领, private archive',()=
  assert.deepEqual([...core.LIGHT_TYPES],['OUT','TIMELINE','SCRIPTURE','PRAYER','ACTION','GOSPEL']);
  assert.match(main,/const LIGHTS=Object\.freeze/);
  for(const word of ['传','忆','连','求','行','去'])assert.ok(main.includes("'"+word+"'"));
- assert.match(main,/data-action="finalize-insight"/);
+ assert.match(main,/insight\?'light-reset':'finalize-insight'/);
  assert.match(main,/C\.createInsightRecord\(draft\.readingJourney/);
  assert.match(main,/createLightBridge\(draft\.insightRecord/);
  assert.match(main,/writeJson\(persistentKeys\(\)\.graph,updated\)/);
