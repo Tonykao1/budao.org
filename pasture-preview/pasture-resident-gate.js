@@ -13,7 +13,7 @@ const daysNode=identity?.querySelector('.days');
 let resident=null,pendingArrival=false;
 const RESIDENT_OPEN_FEATURES=new Set(['budaoCardBtn']);
 function canUseGrass(){
-  return !!(resident?.id&&resident?.sheep&&resident?.cardActivated===true);
+  return !!(resident?.id&&resident?.sheep&&(resident?.cardActivated===true||resident?.previewGrassReview===true));
 }
 function allowed(button){
   if(!resident?.id)return false;
@@ -30,7 +30,7 @@ function paint(){
     button.classList.toggle('pasture-feature-locked',locked);
     if(locked){
       button.setAttribute('aria-disabled','true');
-      button.title=button.id==='grassBookBtn'?'请先激活步道卡':'正在建设，暂未开放';
+      button.title=button.id==='grassBookBtn'?'请先激活步道卡或经服务器确认个人审看权限':'正在建设，暂未开放';
     }else{
       button.removeAttribute('aria-disabled');
       button.removeAttribute('title');
@@ -38,7 +38,7 @@ function paint(){
   });
   if(nameNode)nameNode.textContent=authenticated?'牧场居民':'同行者';
   if(idNode)idNode.textContent=authenticated?(resident.emailMasked||'已验证邮箱'):'尚未登录';
-  if(stateNode)stateNode.innerHTML='<span class="state-dot"></span>'+(authenticated?(canUseGrass()?'步道卡已激活':'已进入牧场'):'');
+  if(stateNode)stateNode.innerHTML='<span class="state-dot"></span>'+(authenticated?(resident?.cardActivated===true?'步道卡已激活':resident?.previewGrassReview===true?'仅本人审看·预览权限':'已进入牧场'):'');
   if(daysNode)daysNode.textContent=authenticated&&resident.sheep?'▣  我的羊已进入牧场':'';
 }
 function sendToPasture(arrival=false,forceReady=false){
