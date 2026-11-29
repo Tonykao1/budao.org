@@ -137,8 +137,11 @@ test('no server path auto-unlocks identities from content or public audio',()=>{
  assert.match(src,/voice='SPOKEN' AND status='PUBLISHED'/);
  assert.match(src,/PASTURE_COMMONS_DATABASE_URL/);
  assert.doesNotMatch(src,/REFERENCES pasture_users/);
- assert.match(src,/UNIQUE\(owner_id,entry_id\)/);
- assert.match(src,/CREATE UNIQUE INDEX IF NOT EXISTS pasture_commons_entry_once_v1/);
+ const migration=read('db/pasture-commons/migrations/0001_preview_publishing.sql');
+ assert.match(migration,/UNIQUE\(owner_id,entry_id\)/);
+ assert.match(migration,/CREATE TABLE IF NOT EXISTS pasture_commons_schema_version/);
+ assert.match(src,/SELECT version FROM pasture_commons_schema_version/);
+ assert.doesNotMatch(src,/(?:CREATE TABLE|ALTER TABLE|CREATE INDEX) IF/);
  assert.match(src,/e\?\.code==='23505'/);
  assert.match(src,/mode'\)==='mine'/);
  assert.match(src,/owner_id=\$1 AND entry_id=\$2/);
