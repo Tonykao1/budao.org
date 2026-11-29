@@ -54,7 +54,7 @@ test('opening My Grass checks server first and dispatches only the grass event, 
  assert.match(gate,/type:'pasture-grass-open-request-v1'/);
  assert.match(auth,/type==='pasture-grass-open-request-v1'/);
  assert.match(auth,/refreshCardEntitlement\(\{openGrass:true\}\)/);
- assert.match(auth,/if\(!user\.cardActivated\)/);
+ assert.match(auth,/if\(!user\.cardActivated&&!user\.previewGrassReview\)/);
  assert.match(auth,/gate\?\.canUseGrass\?\.\(\)===true/);
  assert.match(auth,/pasture-open-grass-after-check-v1/);
  assert.match(zone,/window\.addEventListener\('pasture-open-grass-after-check-v1',openBook\)/);
