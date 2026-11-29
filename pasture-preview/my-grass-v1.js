@@ -54,8 +54,7 @@
    id:randomId(),
    scripture:{reference:ref||'',text:'',translation:'',source:'',verifiedAgainstRecording:false},
    reading:{audioId:null,mimeType:null,size:0,durationSeconds:0},
-   reflection:'',readingJourney:null,insightDraft:{heardText:'',todayText:''},insightRecord:null,
-   responseDraft:{kind:'prayer',text:''},journeyClosure:null,lightDraft:{}
+   reflection:'',readingJourney:null,insightDraft:{heardText:'',todayText:''},insightRecord:null,lightDraft:{}
   }}
   let scope='',key='',draft,entries=[],micros=[],tab='reading',archiveOpen=false,editingSavedId=null;
   let recorder=null,recordStream=null,recordChunks=[],recordStart=0,recordLimit=null,activeAudioURL=null,activePlayer=null;
@@ -184,8 +183,6 @@
    editingSavedId=entries.some(e=>e.id===draft.id)?draft.id:null;
    const savedEntry=entries.find(e=>e.id===draft.id);
    draft.insightRecord=savedEntry?.insightRecord||draft.insightRecord||null;
-   draft.journeyClosure=savedEntry?.journeyClosure||draft.journeyClosure||null;
-   draft.responseDraft=draft.responseDraft||{kind:'prayer',text:''};
    draft.insightDraft=draft.insightRecord?{heardText:draft.insightRecord.heard_text,todayText:draft.insightRecord.today_text}:(draft.insightDraft||{heardText:'',todayText:''});
    draft.lightDraft=draft.lightDraft||{};
    const storedGraph=getJson(names.graph,null);
@@ -275,7 +272,6 @@
     tell('请先完成读经，并确认原声与经文已收入个人古卷。若归档失败，可在读经页点击「重试归档」。');return;
    }
    if(next==='sharing'&&!draft.insightRecord&&!legacy){tell('请先写下领受，并点亮中心「领」。');return}
-   if(next==='sharing'&&!draft.journeyClosure&&!legacy){tell('先以祷告、一个小行动或安静完成今日回应，再自由进入牧养延伸。');return}
    focusLight=null;closeBibleNav();tab=next;archiveOpen=false;render();
   }
 
@@ -416,7 +412,7 @@ function recorderStatusText(){
    writeJson(publicationKey(),all);
   }
   function publicationView(){
-   if(draft?.readingJourney?.status!=='completed'||!draft.reading?.audioId||rerecordOriginal||!draft.journeyClosure)return '';
+   if(draft?.readingJourney?.status!=='completed'||!draft.reading?.audioId||rerecordOriginal)return '';
    const existing=localPublication('reading'),other=localPublication('insight');
    const verified=publicationVerifiedFor===scope+':'+draft.id;
    return '<section class="gs-publication-choice" aria-label="读经完成后私人保存或公开发表">'+
@@ -671,108 +667,15 @@ function stageReading(){
     draft.insightRecord=insight;
     draft.reflection=[insight.heard_text,insight.today_text].filter(Boolean).join('\n');
     if(!saveEntry()){draft.insightRecord=null;draft.reflection=oldReflection;return}
-    focusLight=null;render();tell('领受已形成。下一步，用一句祷告、一个小行动或安静来回应，然后收进个人古卷。');
+    focusLight=null;render();tell('中心「领」已形成，六个关系方向现在可以自由展开；所有记录均留在私人古卷。');
    }catch(e){tell(e.message||String(e))}
   }
-  // The guided path is a linear orientation layer, not a spiritual score.
-  // Six optional relationship directions remain accessible after the main closure.
-  function lifeFlowProgress(){
-   const reference=!!String(draft?.scripture?.reference||'').trim();
-   const reading=archivedReadingReady();
-   const received=reading&&!!draft.insightRecord;
-   const responded=received&&!!draft.journeyClosure;
-   const committed=responded&&!!getEntry()?.journeyClosure&&
-     getEntry().journeyClosure.sourceInsightId===draft.insightRecord.insight_id;
-   return [reference,reading,received,responded,committed];
-  }
-  function guidedLifeFlow(){
-   const names=['选经文','朗读或默录','写下领受','回应','存入古卷'];
-   const complete=lifeFlowProgress(),current=complete.findIndex(v=>!v);
-   const active=current<0?4:current;
-   const descriptions=[
-    '从一节开始。选择书卷和章节，再点击想读的那一节。',
-    '点击经节开始真实录音。可以只读一节，结束后核对原声与经文归档。',
-    '写下哪怕一句话，点击中心「领」。没有字数竞赛，也不作属灵评分。',
-    '以一句祷告、一个小行动，或有意识的安静回应；不需要做完六个方向。',
-    '记录会保存在本机私人古卷。此处不是公开发表，也不是信仰表现评分。'
-   ];
-   return '<section class="gs-life-flow" aria-label="从话语到生命的五步引导">'+
-    '<div class="gs-life-flow-title"><strong>从话语到生命</strong><span>'+(current<0?'这一页已存档':'当前第 '+(active+1)+' 步')+'</span></div>'+
-    '<ol class="gs-life-flow-track">'+names.map((name,i)=>
-     '<li class="'+(complete[i]?'is-done':i===active?'is-current':'is-pending')+'" '+
-      (i===active&&current>=0?'aria-current="step"':'')+'>'+
-      '<span class="gs-life-flow-index">'+(complete[i]?'✓':i+1)+'</span><span>'+name+'</span></li>').join('')+'</ol>'+
-    '<p class="gs-life-flow-guide">'+escape(current<0?
-      '这一节或这一段经文，已经有原声、领受和你的回应。你仍可继续祷告与行动。':
-      descriptions[active])+'</p></section>';
-  }
-  function lifeResponsePanel(){
-   if(!draft.insightRecord)return '';
-   const closure=draft.journeyClosure,choice=draft.responseDraft||{kind:'prayer',text:''};
-   if(closure){
-    const labels={prayer:'祷告',action:'预备行动',quiet:'安静记念'};
-    return '<section class="gs-life-response gs-life-complete" aria-label="今日灵修已经私密归档">'+
-     '<h4>已存入个人古卷</h4><p>从这一段话语，到你的真实领受与回应，已留下可继续生长的一页。</p>'+
-     '<dl><dt>经文</dt><dd>'+escape(draft.scripture.reference)+'</dd>'+
-     '<dt>回应</dt><dd>'+escape(labels[closure.kind]||'记念')+
-      (closure.text?' · '+escape(closure.text):'')+'</dd></dl>'+
-     '<p class="gs-life-small">行动可以在未来才发生；这里记录的是今天的意愿，不宣称事情已经完成。没有任何内容被公开。</p>'+
-     '<div class="gs-life-actions"><button type="button" data-action="archive" class="gs-action secondary">翻阅个人古卷</button>'+
-     '<button type="button" data-action="new" class="gs-action">再读一节 →</button></div></section>';
-   }
-   const type=['prayer','action','quiet'].includes(choice.kind)?choice.kind:'prayer';
-   const instruction={prayer:'写下一句想向神说的祷告',action:'写下一件愿意尝试的小行动',quiet:'安静记念，无须填写文字'};
-   return '<section class="gs-life-response" aria-label="下一步：回应今天领受的话语">'+
-    '<h4>下一步 · 让领受进入生活</h4>'+
-    '<p>可以很短。选择一种回应，不以行动或祷告的字数衡量信心。</p>'+
-    '<div class="gs-life-choice" role="group" aria-label="今天回应的方式">'+
-    [['prayer','祷告'],['action','一点行动'],['quiet','安静记念']].map(([id,label])=>
-     '<button type="button" data-action="choose-response" data-kind="'+id+'" aria-pressed="'+(type===id)+'">'+label+'</button>').join('')+
-    '</div>'+
-    (type==='quiet'?'<p class="gs-life-small">可以不写任何文字。静静地带着这段经文继续生活，也是一种诚实的回应。</p>':
-    '<label class="gs-field">'+instruction[type]+
-     '<textarea rows="3" maxlength="240" data-field="lifeResponseText" placeholder="'+instruction[type]+'……">'+
-      escape(choice.text||'')+'</textarea></label>')+
-    '<button type="button" class="gs-action gs-life-finish" data-action="finish-life-flow">完成今天的牧草 · 私人保存</button>'+
-    '<p class="gs-life-small">仅保存你的记录；不会自动分享给别人或将计划标记为已完成的行动。</p></section>';
-  }
-  function chooseLifeResponse(kind){
-   if(!draft.insightRecord||draft.journeyClosure||!['prayer','action','quiet'].includes(kind))return;
-   const previous=draft.responseDraft||{kind:'prayer',text:''};
-   draft.responseDraft={kind,text:previous.kind===kind&&kind!=='quiet'?String(previous.text||''):''};
-   persistDraft();render();
-  }
-  function finishLifeFlow(){
-   if(!draft.insightRecord||!archivedReadingReady()){
-    tell('请先完成真实读经、领受与私人归档。');return;
-   }
-   if(draft.journeyClosure){tell('今日的牧草已经保存在个人古卷。');return}
-   const kind=draft.responseDraft?.kind||'prayer';
-   if(!['prayer','action','quiet'].includes(kind)){tell('请选择一种真实的回应方式。');return}
-   const note=kind==='quiet'?'':String(draft.responseDraft?.text||'').trim();
-   if(note.length>240){tell('回应最多240字。');return}
-   if(kind!=='quiet'&&!note){tell('写下一句真实的回应即可；若想安静记念，也可选择不填写文字。');return}
-   const original=draft.journeyClosure;
-   draft.journeyClosure={
-    sourceInsightId:draft.insightRecord.insight_id,
-    scriptureReference:draft.scripture.reference,
-    kind,text:note,createdAt:iso(),
-    status:kind==='action'?'planned':'private'
-   };
-   if(!saveEntry()){
-    draft.journeyClosure=original;
-    persistDraft();return;
-   }
-   focusLight=null;render();
-   tell('从经文、原声到领受和回应，已收入你自己的古卷。愿这句话继续陪伴你生活。');
-  }
-
   function pulseLight(type){
    const node=root.querySelector('.gs-light-node[data-light="'+type+'"]');if(!node)return;
    node.classList.add('is-pulsing');setTimeout(()=>node.classList.remove('is-pulsing'),1250);
   }
   function addLightRelation(){
-   if(!draft.insightRecord||!draft.journeyClosure||!focusLight)return;
+   if(!draft.insightRecord||!focusLight)return;
    try{
     const rel=C.createLightRelation(draft.insightRecord,focusLight,draft.lightDraft?.[focusLight],randomId(),iso());
     const ev=C.createLightEvent(rel,randomId(),randomId(),'internal',{visibility:'private'},iso());
@@ -800,14 +703,13 @@ function stageReading(){
    return '<section class="gs-light-panel" aria-label="七光关系场">'+
     '<div class="gs-light-orbit" data-focus="'+escape(focusLight||'')+'">'+
      '<button type="button" class="gs-light-center '+(insight?'is-lit':'')+'" data-action="'+(insight?'light-reset':'finalize-insight')+'" aria-label="'+(insight?'返回七光全景':'点亮领受')+'">领</button>'+
-     (insight&&draft.journeyClosure?LIGHTS.map(([type,word,name,prompt,position])=>
+     (insight?LIGHTS.map(([type,word,name,prompt,position])=>
       '<button type="button" class="gs-light-node'+(focusLight&&focusLight!==type?' is-dim':'')+
       (relations.some(r=>r.light_type===type)?' is-linked':'')+(focusLight===type?' is-focused':'')+
       '" data-action="light-focus" data-light="'+type+'" data-position="'+position+
       '" title="'+escape(name)+'" aria-label="'+escape(name)+'" aria-pressed="'+(focusLight===type)+'">'+word+'</button>').join(''):'')+
      '</div>'+
      (!insight?'<p class="gs-light-copy">听见 · 于我。准备好时，轻触中心的「领」。</p>':
-      !draft.journeyClosure?'<p class="gs-light-copy">领受已确立。先完成一次简单回应；六个方向随后自由展开。</p>':
       !selected?'<p class="gs-light-copy">中心不失 · 原地展开。触碰其中一光，关系便能生长。</p>':
       '<div class="gs-light-detail"><p>'+escape(selected[3])+'</p>'+
        '<label class="gs-field">一次真实的连接<textarea rows="3" maxlength="1200" data-field="lightNote" placeholder="记录真实的人、经文、祷告或行动……">'+escape(draft.lightDraft?.[focusLight]||'')+'</textarea></label>'+
@@ -830,9 +732,9 @@ function stageReading(){
      '<div class="gs-insight-writing">'+
       '<label class="gs-field">这段经文里，我听见了什么？<textarea rows="3" data-field="heardText" '+(insight?'disabled':'')+' placeholder="听见……">'+escape(words.heardText||'')+'</textarea></label>'+
       '<label class="gs-field">这与今天的我有什么关系？<textarea rows="4" data-field="todayText" '+(insight?'disabled':'')+' placeholder="今天……">'+escape(words.todayText||'')+'</textarea></label>'+
-      (insight?'<p class="gs-small">领受已经形成；原文保持不变，先完成一次简单回应，再自由延伸六个关系方向。</p>':(!draft.readingJourney&&draft.reflection?'<p class="gs-small">旧版默想原文（保持不变）</p><div class="gs-note-source">'+escape(draft.reflection)+'</div>':''))+
+      (insight?'<p class="gs-small">原始领受已确立；六个关系方向可随时记下联系、祷告、行动与回应，原文保持不变。</p>':(!draft.readingJourney&&draft.reflection?'<p class="gs-small">旧版默想原文（保持不变）</p><div class="gs-note-source">'+escape(draft.reflection)+'</div>':''))+
      '</div></section>'+
-     '<section class="gs-panel gs-light-stage" aria-label="领受与七光">'+lifeResponsePanel()+lightField()+
+     '<section class="gs-panel gs-light-stage" aria-label="领受与七光">'+lightField()+
       (insight?'<div class="gs-actions"><button type="button" class="gs-smallbutton" data-action="next-sharing">一粒牧草 →</button></div>':'')+
      '</section></div>';
   }
@@ -863,7 +765,6 @@ function stageReading(){
     '<header class="gs-head"><div class="gs-head-title">我的牧草</div>'+
     '<nav class="gs-steps" aria-label="我的牧草三个阶段">'+tabs.map(([id,name])=>
       '<button type="button" data-action="tab" data-tab="'+id+'" aria-selected="'+(tab===id)+'">'+name+'</button>').join('')+'</nav></header>'+
-    (archiveOpen?'':guidedLifeFlow())+
     '<main class="gs-stage">'+(archiveOpen?
       '<div class="gs-grid gs-archive-only"><section class="gs-panel"><h3>个人古卷</h3>'+insertArchiveText()+'</section></div>':
       tab==='reading'?stageReading():tab==='reflection'?stageReflection():stageSharing())+'</main>'+
@@ -1337,7 +1238,6 @@ async function startOrStopRecording(){
    clearPlayer();rerecordOriginal=null;draft={id:found.id,scripture:{...found.scripture},reading:{...found.reading},readingJourney:found.readingJourney||null,
     reflection:found.reflection?.text||'',insightRecord:found.insightRecord||null,
     insightDraft:found.insightRecord?{heardText:found.insightRecord.heard_text,todayText:found.insightRecord.today_text}:{heardText:'',todayText:''},
-    responseDraft:{kind:found.journeyClosure?.kind||'prayer',text:found.journeyClosure?.text||''},
     journeyClosure:found.journeyClosure||null,lightDraft:{}};
    focusLight=null;
    journey=draft.readingJourney;journeyPhase=journey?.status==='completed'?'completed':'idle';C.setRuntimeReadingJourney(journey);emitJourneyState();
@@ -1616,10 +1516,6 @@ async function startOrStopRecording(){
    }else if(field==='reflection'){draft.reflection=v;persistDraft()}
    else if((field==='heardText'||field==='todayText')&&!draft.insightRecord){draft.insightDraft=draft.insightDraft||{heardText:'',todayText:''};draft.insightDraft[field]=v;persistDraft()}
    else if(field==='lightNote'&&focusLight){draft.lightDraft=draft.lightDraft||{};draft.lightDraft[focusLight]=v;persistDraft()}
-   else if(field==='lifeResponseText'&&draft.insightRecord&&!draft.journeyClosure){
-    draft.responseDraft=draft.responseDraft||{kind:'prayer',text:''};
-    draft.responseDraft.text=v;persistDraft()
-   }
    else if(e.target.id==='gsMicroText'){
     microDraft=v;const node=$('#gsMicroCount');if(node)node.textContent=C.count(v)+' / 80字';
    }
@@ -1705,8 +1601,6 @@ async function startOrStopRecording(){
     case 'export':exportTextArchive();break;
     case 'save':saveEntry();break;
     case 'finalize-insight':finalizeInsight();break;
-    case 'choose-response':chooseLifeResponse(b.dataset.kind);break;
-    case 'finish-life-flow':finishLifeFlow();break;
     case 'light-focus':if(draft.insightRecord){focusLight=b.dataset.light;render()}break;
     case 'light-reset':focusLight=null;render();break;
     case 'light-add':addLightRelation();break;
