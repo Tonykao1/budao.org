@@ -78,12 +78,12 @@ test('changed reading range is accepted within same chapter and must be explicit
  assert.doesNotMatch(start,/point\.verse!==original\.journey\.startVerse/);
  assert.doesNotMatch(start,/journey\.endVerse!==rerecordOriginal\.journey\.endVerse/);
  assert.match(start,/const previousAudioId=rerecordOriginal\?\.audioId/);
- assert.match(start,/const archived=saveEntry\(\)/);
+ assert.match(start,/archived=saveEntry\(\)/);
  assert.match(start,/if\(!archived&&previousDraft\)/);
  assert.match(start,/scripture:\{\.\.\.draft\.scripture\}/,'restore exact original scripture when archive fails');
  assert.match(start,/draft=previousDraft/);
  assert.match(start,/if\(archived\)\{/);
- const archivedAt=start.indexOf('const archived=saveEntry()');
+ const archivedAt=start.indexOf('archived=saveEntry()');
  const deletedAt=start.indexOf('await deleteAudio(previousAudioId)');
  assert.ok(archivedAt>=0&&deletedAt>archivedAt);
  assert.doesNotMatch(advancing,/point\.verse>rerecordOriginal\.journey\.endVerse/);
