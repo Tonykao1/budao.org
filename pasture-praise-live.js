@@ -17,17 +17,25 @@ function makeSession(p,s){
  const score=(p.kind==='half'?root.BudaoPastureHalfHourScores:root.BudaoPastureHymnScores)?.[p.index];if(!score)return null;
  const model=M.prepare(score,api,p.hour),plan=p.kind==='hour'?planFor(s,p.hour):null;
  if(p.kind==='hour'&&(!plan||plan.count!==44||plan.moving!==44||plan.formed!==44)){console.warn('[BUDAO] praise formation constrained; leave natural flock');return null}
- return {id:p.id,mode:s.mode,scene:s,model,plan,duration:p.duration,lastT:0,lastPoses:null};
+ return {id:p.id,mode:s.mode,scene:s,model,plan,duration:p.duration,entryAt:p.elapsed>1.2?p.elapsed:0,lastT:0,lastFactor:0,lastPoses:null};
 }
 function sample(s,t){
- const poses={};for(const o of s.scene.layout){const p=s.plan?M.formationPose(s.model,t,s.duration,s.plan,o.id):M.halfPose(s.model,t,s.duration,o,s.scene.g);
+ const age=Math.max(0,t-s.entryAt);
+ let stand=1;
+ if(s.plan){
+  // Follow the approved path from home, while the audio clock still sets the return time.
+  s.lastFactor=Math.min(M.formationFactor(s.model,age,s.duration),M.formationFactor(s.model,t,s.duration));
+  const {tail}=M.timing(s.model,s.duration);
+  stand=smooth(age/tail)*smooth((s.duration-t)/tail);
+ }
+ const poses={};for(const o of s.scene.layout){const p=s.plan?M.pathPose(s.plan,o.id,s.lastFactor,stand,t,s.model.beat):M.halfPose(s.model,t,s.duration,o,s.scene.g);
  if(p)poses[o.id]=p}
  return {layout:s.scene.layout,poses};
 }
 function beginReturn(s){
  if(!s.lastPoses)return;
  if(s.lastT>=s.duration-.65)return;
- const f=s.plan?M.formationFactor(s.model,s.lastT,s.duration):0;
+ const f=s.lastFactor;
  returning={...s,start:now(),ms:s.plan?Math.max(650,M.timing(s.model,s.duration).edge*1000*f):500,f};
 }
 function returnFrame(r){
@@ -39,13 +47,12 @@ function returnFrame(r){
 }
 function frame(mode,W,H,layout){
  const s=register(mode,W,H,layout),p=root.__budaoPastureHourlyHymns?.playback||null;
- if(returning){if(returning.mode!==mode)return null;if(p)ignoredId=p.id;return returnFrame(returning)}
- if(session&&(!p||p.id!==session.id)){const old=session;session=null;if(old.lastT<old.duration-.65)beginReturn(old);if(returning){if(p)ignoredId=p.id;return returning.mode===mode?returnFrame(returning):null}}
+ if(returning){if(returning.mode!==mode)return null;return returnFrame(returning)}
+ if(session&&(!p||p.id!==session.id)){const old=session;session=null;if(old.lastT<old.duration-.65)beginReturn(old);if(returning){return returning.mode===mode?returnFrame(returning):null}}
  if(!p)return null;if(p.id===ignoredId)return null;
  if(session&&session.mode!==mode)return null;
  if(!session){
-  // Do not teleport an already-running choreography into a newly opened or resized scene.
-  if(p.elapsed>1.2||layout.length!==44){ignoredId=p.id;return null}
+  if(layout.length!==44)return null;
   try{session=makeSession(p,s)}catch(e){console.warn('[BUDAO] praise bridge:',e.message)}
   if(!session){ignoredId=p.id;return null}
  }
