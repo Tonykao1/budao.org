@@ -267,10 +267,49 @@
    if(!C.PHASES.includes(next))return;
    if(['arming','recording','paused','finalizing'].includes(journeyPhase)){tell('请先结束今日读经。');return}
    const legacy=!!getEntry()&&!draft.readingJourney;
-   if(next==='reflection'&&journeyPhase!=='completed'&&!legacy){tell('请先完成本人原声读经。');return}
+   if(next==='reflection'&&!legacy&&(journeyPhase!=='completed'||!archivedReadingReady())){
+    tell('请先完成读经，并确认原声与经文已收入个人古卷。若归档失败，可在读经页点击「重试归档」。');return;
+   }
    if(next==='sharing'&&!draft.insightRecord&&!legacy){tell('请先写下领受，并点亮中心「领」。');return}
    focusLight=null;closeBibleNav();tab=next;archiveOpen=false;render();
   }
+
+  async function enterReflection(){
+   if(!residentAccess()||!draft)return;
+   if(journeyPhase!=='completed'||draft.readingJourney?.status!=='completed'){
+    tell('请先在经文页结束实际录音或默录，待封存完成。');return;
+   }
+   if(!archivedReadingReady()){
+    tell('尚未完成可靠的古卷归档。请在读经页点击「重试归档」，成功后再进入领受。');return;
+   }
+   if(!draft.insightRecord){
+    const account=scope,id=draft.id,audioId=draft.reading.audioId;
+    try{
+     const audio=await getAudio(audioId);
+     if(!residentAccess()||scope!==account||draft?.id!==id)return;
+     if(!audio||!audio.size){tell('本机原声音频已不存在，不能将本次读经作为新领受的来源。既有古卷不会删除。');return}
+    }catch(e){tell('无法核验本机录音，请检查浏览器音频存储：'+String(e.message||e));return}
+   }
+   setTab('reflection');
+  }
+  async function retryReadingArchive(){
+   if(!residentAccess()||!draft||journeyPhase!=='completed'||draft.readingJourney?.status!=='completed'){
+    tell('尚未完成读经，无法重试归档。');return;
+   }
+   if(archivedReadingReady()){tell('本次读经已完整归档，可以进入领受。');return}
+   const account=scope,id=draft.id,audioId=draft.reading.audioId;
+   try{
+    const blob=await getAudio(audioId);
+    if(!blob||!blob.size)throw Error('本机找不到对应原声音频，无法完成归档');
+    if(!residentAccess()||scope!==account||draft.id!==id)return;
+    await alignRecordedPassage(draft.readingJourney);
+    if(!residentAccess()||scope!==account||draft.id!==id)return;
+    const entry=saveEntry();
+    if(entry){render();tell('本次原声与经文已重新收入个人古卷，现在可以进入领受。')}
+    else tell('归档仍未成功，请检查存储空间、浏览器设置和经文加载状态。');
+   }catch(e){tell('重试归档失败：'+String(e.message||e))}
+  }
+
   function insertArchiveText(){
    const groups=C.groupByReference(entries);
    if(!groups.length)return '<p class="gs-empty">还没有正式保存的记录。每一次真实阅读，都可以从这里开始。</p>';
@@ -597,8 +636,11 @@ function stageReading(){
   '<div id="gsAudioHost" class="gs-audio-host" aria-live="polite"></div>'+
   '<p class="gs-recorder-note">'+(state==='recording'?'正在连续录音。读完一节，请直接点击下一节经文。':state==='arming'?'正在取得麦克风权限…':state==='paused'?'已暂停记录；选择「继续读」恢复，或「结束」封存。':state==='finalizing'?'正在封存本人原声与经节时间线…':rerecordOriginal?(journeyPhase==='error'?'重录未成功。旧原声及经节时间线仍然保留；可重试或选择「保留原声」。':'从左页原段落第一节重新开始。旧原声保留到新录音成功归档。'):linked?'已保存真实读经轨迹，可以回听。':'请点击左侧一节经文，开始今日读经。')+'</p>'+
   '<div class="gs-rule"></div><div class="gs-actions">'+
-  '<span class="gs-small">原声完成后自动归档；领受在下一页形成。</span>'+
-  '<button class="gs-action secondary" type="button" data-action="next-reflection">读经结束 · 进入领受 →</button></div></section></div>';
+  '<span class="gs-small">'+(archivedReadingReady()?'原声与所读经文已归档，下一步写下领受。':
+    journeyPhase==='completed'?'原声已完成，但古卷尚未归档；请重试。':
+    '请从左页点击一节经文开始真实录音；结束后才能进入领受。')+'</span>'+
+  (journeyPhase==='completed'&&!archivedReadingReady()?'<button class="gs-action secondary" type="button" data-action="retry-reading-archive">重试归档</button>':'')+
+  '<button class="gs-action secondary" type="button" data-action="next-reflection" '+(!archivedReadingReady()?'disabled':'')+'>读经完成 · 进入领受 →</button></div></section></div>';
 }
 
   // All six directions remain relationships surrounding one durable center;
@@ -615,7 +657,9 @@ function stageReading(){
   const graphRelations=()=>lightGraph.relations.filter(r=>r.insight_id===draft.insightRecord?.insight_id);
   function finalizeInsight(){
    if(draft.insightRecord){focusLight=null;render();return}
-   if(journeyPhase!=='completed'||draft.readingJourney?.status!=='completed'){tell('请先完成本人原声读经。');return}
+   if(journeyPhase!=='completed'||draft.readingJourney?.status!=='completed'||!archivedReadingReady()){
+    tell('请先完成读经和私人古卷归档，再点亮中心「领」。');return;
+   }
    try{
     const insight=C.createInsightRecord(draft.readingJourney,insightText(),randomId(),iso());
     const oldReflection=draft.reflection;
@@ -1522,7 +1566,7 @@ async function startOrStopRecording(){
    const b=e.target.closest('button[data-action]');
    if(!b){if(e.target?.classList?.contains('gs-light-orbit')&&focusLight){focusLight=null;render()}return}
    switch(b.dataset.action){
-    case 'tab': setTab(b.dataset.tab);break;
+    case 'tab':if(b.dataset.tab==='reflection')await enterReflection();else setTab(b.dataset.tab);break;
     case 'scripture-nav': showBibleNav();break;
     case 'record':await startOrStopRecording();break;
     case 'play':await togglePlayback();break;
@@ -1549,7 +1593,8 @@ async function startOrStopRecording(){
     case 'light-reset':focusLight=null;render();break;
     case 'light-add':addLightRelation();break;
     case 'light-reply':addInboundEvent(b.dataset.relationId);break;
-    case 'next-reflection':if(journeyPhase!=='completed'){tell('请先完成今日读经。');break}setTab('reflection');break;
+    case 'next-reflection':await enterReflection();break;
+    case 'retry-reading-archive':await retryReadingArchive();break;
     case 'next-sharing':if(!draft.insightRecord){tell('先写下领受，点亮「领」。');break}setTab('sharing');break;
     case 'archive':if(['arming','recording','paused','finalizing'].includes(journeyPhase)){tell('请先结束今日读经。');break}archiveOpen=true;render();break;
     case 'return-stage':archiveOpen=false;render();break;
