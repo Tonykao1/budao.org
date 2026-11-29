@@ -183,6 +183,7 @@
    editingSavedId=entries.some(e=>e.id===draft.id)?draft.id:null;
    const savedEntry=entries.find(e=>e.id===draft.id);
    draft.insightRecord=savedEntry?.insightRecord||draft.insightRecord||null;
+   if(savedEntry?.journeyClosure&&!draft.journeyClosure)draft.journeyClosure=savedEntry.journeyClosure;
    draft.insightDraft=draft.insightRecord?{heardText:draft.insightRecord.heard_text,todayText:draft.insightRecord.today_text}:(draft.insightDraft||{heardText:'',todayText:''});
    draft.lightDraft=draft.lightDraft||{};
    const storedGraph=getJson(names.graph,null);
@@ -255,7 +256,9 @@
    try{
     const next=previous?C.reviseEntry(previous,input,iso()):C.newEntry(input,iso(),draft.id);
     if(draft.insightRecord)next.insightRecord=draft.insightRecord;
-    if(draft.journeyClosure)next.journeyClosure=draft.journeyClosure;
+    // Preserve a previous preview-only closure record as historical data;
+    // it no longer gates the original six-direction experience.
+    if(draft.journeyClosure||previous?.journeyClosure)next.journeyClosure=draft.journeyClosure||previous.journeyClosure;
     const nextEntries=previous?entries.map(e=>e.id===next.id?next:e):[next,...entries];
     // Commit the draft then the archive. Never report success if either write fails.
     // If the second write fails, the draft remains recoverable for a retry.
