@@ -71,7 +71,7 @@ test('actual main UI has two independently autosaved fields, one center, and six
  assert.match(main,/const LIGHTS=Object\.freeze\(\[/);
  for(const label of ['传','忆','连','求','行','去'])assert.ok(main.includes("'"+label+"'"));
  assert.match(main,/data-action="light-focus"/);
- assert.match(main,/focusLight=b\.dataset\.light;render\(\)/);
+ assert.match(main,/focusLight=b\.dataset\.light;focusRelationId=null;render\(\)/);
  assert.match(main,/writeJson\(persistentKeys\(\)\.graph,updated\)/);
  assert.match(main,/entries,micros,lightGraph/);
  assert.match(css,/\.gs-light-center\.is-lit/);
