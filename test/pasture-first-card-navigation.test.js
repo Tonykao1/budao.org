@@ -13,7 +13,7 @@ test('My Grass only performs fresh server entitlement check; shell card shade is
  assert.match(auth,/document\.getElementById\('cardShade'\)\?\.classList\.remove\('open'\)/);
  assert.match(auth,/refreshCardEntitlement\(\{openGrass:true\}\)/);
  assert.match(auth,/const d=await call\(null,'GET'\)/);
- assert.match(auth,/if\(!user\.cardActivated\)/);
+ assert.match(auth,/if\(!user\.cardActivated&&!user\.previewGrassReview\)/);
  assert.match(auth,/pasture-open-grass-after-check-v1/);
 });
 test('Card always consults verified issuance receipt; no local demo activation',()=>{
