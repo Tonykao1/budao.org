@@ -22,13 +22,17 @@ test('first-phase only: unchanged original six, center 领, private archive',()=
 });
 test('publication is dormant in phase1, including direct event handler calls',()=>{
  assert.match(main,/const PHASE1_PRIVATE_ONLY=true;/);
- assert.match(main,/function publicationView\(\)\{\s*if\(PHASE1_PRIVATE_ONLY\)return ''/);
- assert.match(main,/function insightPublicationView\(\)\{\s*if\(PHASE1_PRIVATE_ONLY\)return ''/);
+ assert.match(main,/function publicationView\(\)\{\s*if\(PHASE1_PRIVATE_ONLY\)\{/);
+ assert.match(main,/function insightPublicationView\(\)\{\s*if\(PHASE1_PRIVATE_ONLY\)\{/);
  assert.match(main,/async function commonsAvailable\(\)\{\s*if\(PHASE1_PRIVATE_ONLY\)throw/);
  assert.match(main,/async function publishPublicReading\(withAudio\)\{\s*if\(PHASE1_PRIVATE_ONLY\)/);
  assert.match(main,/async function publishAnonymousInsight\(\)\{\s*if\(PHASE1_PRIVATE_ONLY\)/);
  assert.match(main,/async function reconcilePublication\(\)\{\s*if\(PHASE1_PRIVATE_ONLY\)return/);
  assert.match(commons,/env\.PASTURE_COMMONS_ENABLED!=='true'/);
+ assert.match(main,/function buildingFeatureButton\(name,reason=/);
+ assert.match(main,/class="gs-building-feature" disabled aria-disabled="true"/);
+ assert.match(main,/data-building-feature/);
+ assert.match(main,/function privateRecoveryPlaceholders\(\)/);
 });
 test('honest acceptance boundary: private master lives locally, and cross-device is a blocker',()=>{
  assert.match(main,/db\.transaction\('recordings','readwrite'\)/);
