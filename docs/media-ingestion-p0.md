@@ -26,3 +26,8 @@ Run node --test test/tent-media-verify.test.js and existing media tests; verify 
 
 ## Second increment (MI-02)
 Owner-only private receipt by album and transport SHA-256; no public hash or original bytes. The browser checks the receipt after network/5xx/conflict or duplicate responses, verifies caption compatibility, retries the identical revision and payload at most once after a negative receipt, and stops on other changes or unknown state. Failed batches retain the selected files and descriptions in the current page; user can retry or explicitly discard the pending selection while keeping saved photos. This is photo-level recovery within the same page, not chunk-level or cross-session resume. No DB migration. Unit and receipt authorization tests included; staging browser tests and MI-01 still required.
+
+## Third increment (MI-02 / MI-03)
+Retry holds the exact pending upload payload in memory and advances an ordered cursor only after acknowledgement/recovery. Other mutations and history refresh must not discard a pending batch. Owner may edit alt text and public caption in draft state with existing revision and audit checks; no image rewrite, no change after submission or publication. Existing automatic fallback remains factual orientation/tone only; no visual recognition model is added.
+
+MI-01 remains blocked: the attachment runtime has no network DNS access to the site or GitHub and the available media connectors do not expose a demonstrated direct raw attachment transfer. A supported attachment-to-private-ingress connector is necessary; do not turn a private image into a public staging object or bypass authorization. A future test must use synthetic fixtures before authorized real images.
