@@ -1,0 +1,25 @@
+# Media ingestion P0
+
+## Goal
+A reviewed media batch must move from a supported attachment source to private media storage without a site rebuild. Publication must be separately verified through the public feed and every display image. Existing archives and their order remain unchanged.
+
+## Current baseline (2026-11-30)
+- Main includes the merged tent media foundation, browser batch selection, optional captions, whole-album moderation and database-backed publication.
+- Attachment retrieval and GitHub/Vercel binary upload are separate execution environments. A usable raw-byte transfer interface between them has not been demonstrated. An opaque rendered image handle is not a binary payload. Do not base64-encode a handle, publish private originals to Git, make a public storage link, or pass privileged credentials to resolve this.
+- Do not confuse browser batch upload with automatic attachment ingestion. No automatic transfer claim until a real end-to-end test passes.
+
+## Acceptance gates
+| Gate | Requirements |
+| --- | --- |
+| MI-01 | Demonstrate supported raw-file transfer, using an authorized scoped identity and private destination; verify byte hash and revoke temporary access. No third-party transfer or paid services without authorization. |
+| MI-02 | Batch manifest with ordered file identity/hash, per-file progress, deduplication, safe retry after uncertain response, revision conflict recovery; no silent omissions. |
+| MI-03 | Explicit reviewed captions preserved; blank captions optional; no fabricated visual identification. |
+| MI-04 | Existing server decode, re-encode, metadata removal, watermark, quota checks. Test portrait and landscape images. |
+| MI-05 | Existing owner/steward authorization, explicit consent, batch review, atomic publish, public feed and homepage linkage. No draft exposure. |
+| MI-06 | Anonymous no-cache fetch of exact album manifest; verify every approved display image status, type and container length. Surface failure distinctly from publish state; allow read-only recheck instead of republishing. Browser render and homepage linkage remain separate integration tests. |
+
+## First increment
+MI-06 client verification module and tests: public feed and all WebP files, bounded concurrency, 15-second timeout per request, no cookies, exact ordered manifest, wrong type and incomplete RIFF rejection. After the database publish succeeds, a failed verification reports the separate state and allows rechecking. No production migration, credential changes, paid dependency, or changes to the existing archive.
+
+## Release gates
+Run node --test test/tent-media-verify.test.js and existing media tests; verify actual staging database with synthetic images; inspect preview and anonymous public feed; separately prove MI-01 real attachment transport before declaring P0 complete. No production release before validated tests. Real images must not be used in CI without authorization; use synthetic fixtures.
