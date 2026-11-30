@@ -74,7 +74,28 @@ async function load() {
       img.alt = photo.alt;
       img.loading = "lazy";
       row.append(img,element("span",photo.alt));
-      if (album.mine && album.state==="draft") button(row,"移除照片","remove",{asset:photo.id});
+      if (photo.caption && photo.caption!==photo.alt) row.append(element("span",photo.caption));
+      if (album.mine && album.state==="draft") {
+        const editor = document.createElement("details");
+        editor.append(element("summary","修订照片说明"));
+        const form = document.createElement("form");
+        const fields = {};
+        for(const [key,label,max] of [["alt","客观图像描述",150],["caption","公开图注",180]]) {
+          const wrap=element("label",label), input=document.createElement("textarea");
+          input.maxLength=max; input.required=true; input.value=photo[key]||photo.alt;
+          wrap.append(input); form.append(wrap); fields[key]=input;
+        }
+        const save=element("button","保存说明");
+        save.type="submit";
+        form.append(save);
+        form.onsubmit=event=>{
+          event.preventDefault();
+          if(busy||pendingAlbum) {statusText.textContent="请先完成或退出本次照片上传";return;}
+          change({album:album.id,revision:album.revision,action:"edit_caption",asset:photo.id,alt:fields.alt.value,caption:fields.caption.value});
+        };
+        editor.append(form);row.append(editor);
+        button(row,"移除照片","remove",{asset:photo.id});
+      }
       if (steward && album.state==="submitted") button(row,photo.approved?"取消照片批准":"批准照片","review",{asset:photo.id,approved:!photo.approved});
       box.append(row);
     }
