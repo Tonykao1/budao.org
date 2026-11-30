@@ -17,14 +17,26 @@ function publicAlbumUrl(albumId) {
   return "/yhzd.html?album=" + encodeURIComponent(albumId);
 }
 let busy = false;
-async function change(body,form) {
+async function checkPublished(album) {
+  statusText.textContent = "正在以访客身份核验公开相册和全部照片…";
+  const result = await TentMediaVerify.verify(fetch.bind(window),album.id,album.photos.map(photo=>photo.id));
+  statusText.textContent = "公开核验通过：" + result.verified + " 张照片";
+  return result;
+}
+async function change(body,form,album) {
   if (busy) return;
   busy = true;
   statusText.textContent = "正在保存…";
   try {
     const saved = await request(body);
     if (body.action === "publish" && saved.state === "published" && saved.id === body.album) {
-      window.location.assign(publicAlbumUrl(saved.id));
+      try {
+        await checkPublished(album);
+        window.location.assign(publicAlbumUrl(saved.id));
+      } catch (error) {
+        await load().catch(()=>{});
+        statusText.textContent = "相册已发布，但公开核验未通过：" + error.message + "。请使用重新核验按钮，不要重复发布。";
+      }
       return;
     }
     form?.reset();
@@ -48,7 +60,7 @@ async function load() {
       const btn = element("button",text);
       btn.onclick = () => {
         if (["withdraw","remove","publish"].includes(action) && !confirm("确认"+text+"？")) return;
-        change({album:album.id,revision:album.revision,action,...extra});
+        change({album:album.id,revision:album.revision,action,...extra},undefined,album);
       };
       parent.append(btn);
     }
@@ -124,7 +136,16 @@ async function load() {
     if (album.state==="published") {
       const link = element("a","查看营火之地相册");
       link.href = publicAlbumUrl(album.id);
-      box.append(link);
+      const verifyButton = element("button","重新核验公开照片");
+      verifyButton.onclick = async () => {
+        if (busy) return;
+        busy = true;
+        verifyButton.disabled = true;
+        try { await checkPublished(album); }
+        catch (error) { statusText.textContent = "公开核验未通过：" + error.message; }
+        finally { busy = false; verifyButton.disabled = false; }
+      };
+      box.append(link,verifyButton);
     }
     if (steward && album.state==="approved") button(box,"发布到营火之地","publish");
     if (steward && ["approved","submitted","published"].includes(album.state)) button(box,"撤回相册","withdraw");
