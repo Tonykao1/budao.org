@@ -6,6 +6,8 @@ const cardStore = require('./pasture-card-store');
 const {getAuthenticatedPublisher,isSteward} = require('./auth');
 
 module.exports = async function handler(request,response){
+  const requestUrl=new URL(request.url||'/api/pasture-auth','https://budao.org');
+  if(requestUrl.searchParams.get('steward')==='1')return require('./pasture-steward')(request,response);
   try{
     await store.ensurePastureSchema();
     if(request.method==='GET'){
