@@ -42,3 +42,7 @@ test('database failure cannot report consent saved',async()=>{
  const {handler}=fixture({db:()=>async()=>{throw Error('unavailable')}}),r=res();await handler(post,r);
  assert.equal(r.code,503);assert.equal(r.body.ok,false);
 });
+
+test('outdated consent never counts as current opt-in',async()=>{
+ const {handler}=fixture({db:()=>async()=>[{subscribed:true,consentVersion:'old'}]}),r=res();await handler(get,r);assert.equal(r.body.subscribed,false);
+});
