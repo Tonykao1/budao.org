@@ -44,6 +44,11 @@ function handler(getPool=database) {
           const row = rows[0];
           return sendJson(res,200,{id:albumId,revision:row.revision,state:row.state,asset:row.asset || null,alt:row.alt || null,caption:row.caption || null});
         }
+        if(query.get("relay")==="pending") {
+          if(!actor)fail(401,"unauthorized");
+          if(!isSteward(actor))fail(403,"relay_forbidden");
+          return sendJson(res,200,await require("./tent-media-relay").listRelay(getPool(),actor));
+        }
         const publicFeed = query.get("feed") === "published";
         if (!actor && !publicFeed) fail(401,"unauthorized");
         return sendJson(res,200,await list(getPool(),publicFeed ? null : actor));
@@ -56,6 +61,11 @@ function handler(getPool=database) {
       if (!consume("tent-media:"+actor.id,60,60000)) fail(429,"rate_limited");
       const b = parsed.body;
       const db = getPool();
+      if(b.action==="import_relay"){
+        if(!isSteward(actor))fail(403,"relay_forbidden");
+        client=await db.connect();
+        return sendJson(res,200,await require("./tent-media-relay").importRelay(client,actor,b));
+      }
       let image;
       if (b.action === "upload") {
         if (!uuid.test(b.album)) fail(400,"invalid_album");
