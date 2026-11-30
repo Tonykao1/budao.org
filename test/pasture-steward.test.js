@@ -1,0 +1,65 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {decrypt,makeHandler,enabled}=require('../api/_security/pasture-steward')._test;
+const domain=require('../api/_security/pasture-auth-domain');
+const env={VERCEL_ENV:'production',PASTURE_STEWARD_ENABLED:'1',PASTURE_STEWARD_REVEAL_ENABLED:'1',PASTURE_SESSION_SECRET:'synthetic-test-key-'.repeat(4)};
+const operator={id:'steward-test',username:'tony',role:'publisher'},id='aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+const email='synthetic@example.test',enc=domain.encryptEmail(email,env);
+const row={email_ciphertext:enc.emailCiphertext,email_nonce:enc.emailNonce,email_tag:enc.emailTag,email_masked:domain.maskEmail(email),email_hash:domain.emailHash(email,env)};
+function response(){return {headers:{},setHeader(k,v){this.headers[k]=v},status(n){this.code=n;return this},json(body){this.body=body;return this}}}
+const get={method:'GET',url:'/api/pasture-auth?steward=1&page=1',headers:{}};
+const post={method:'POST',url:'/api/pasture-auth?steward=1',headers:{'content-type':'application/json',origin:'https://budao.org',host:'budao.org'},body:{action:'revealEmail',userId:id,password:'test-password',purpose:'account_support'}};
+function fixture(overrides={}){
+ const calls=[];
+ const handler=makeHandler({env,auth:()=>operator,verify:()=>operator,rate:()=>true,db:()=>async(sql,params)=>{
+  calls.push({sql,params});
+  if(sql.startsWith('SELECT count'))return [{total:1,active:1,today:1,recent:1,sheep:0,cards:0}];
+  if(sql.startsWith('SELECT u.id'))return [{id,emailMasked:row.email_masked,status:'ACTIVE',hasSheep:false,cardActivated:false}];
+  if(sql.startsWith('SELECT email_ciphertext'))return [row];
+  if(sql.startsWith('INSERT INTO'))return [];
+  throw Error('unexpected query');
+ },...overrides});
+ return {calls,handler};
+}
+test('encrypted email roundtrip; tampered and mismatched identity rejected',()=>{
+ assert.equal(decrypt(row,env),email);
+ assert.throws(()=>decrypt({...row,email_tag:Buffer.alloc(16).toString('base64url')},env));
+ assert.throws(()=>decrypt({...row,email_hash:'wrong'},env));
+});
+test('production is explicitly gated, including preview',()=>{
+ assert.equal(enabled({VERCEL_ENV:'production'}),false);
+ assert.equal(enabled({...env,VERCEL_ENV:'preview'}),false);
+ assert.equal(enabled(env),true);
+});
+test('anonymous and ordinary leader denied before database access',async()=>{
+ for(const identity of [null,{id:'leader',username:'leo',role:'publisher'}]){
+  const {handler,calls}=fixture({auth:()=>identity});const r=response();
+  await handler(get,r);assert.equal(r.code,403);assert.equal(calls.length,0);
+ }
+});
+test('masked list, no secret data and no cache',async()=>{
+ const {handler,calls}=fixture();const r=response();await handler(get,r);
+ assert.equal(r.code,200);assert.equal(r.headers['Cache-Control'],'no-store');
+ assert.equal(r.body.residents[0].emailMasked,row.email_masked);
+ assert.ok(!JSON.stringify(r.body).includes(email));assert.ok(calls.every(x=>!x.sql.includes('email_ciphertext')));
+});
+test('invalid page cannot reach database',async()=>{
+ const {handler,calls}=fixture();const r=response();await handler({...get,url:'/api/pasture-auth?steward=1&page=-1'},r);
+ assert.equal(r.code,400);assert.equal(calls.length,0);
+});
+test('reveal blocked without feature switch, valid origin, or reauthentication',async()=>{
+ for(const [overrides,request,code] of [[{env:{...env,PASTURE_STEWARD_REVEAL_ENABLED:'0'}},post,503],[{}, {...post,headers:{...post.headers,origin:'https://other.test'}},403],[{verify:()=>null},post,401],[{rate:()=>false},post,429]]){
+  const {handler,calls}=fixture(overrides);const r=response();await handler(request,r);
+  assert.equal(r.code,code);assert.equal(calls.length,0);assert.ok(!r.body.email);
+ }
+});
+test('single email returned only after successful audit, never logged in SQL parameters',async()=>{
+ const {handler,calls}=fixture();const r=response();await handler(post,r);
+ assert.equal(r.code,200);assert.equal(r.body.email,email);
+ assert.equal(calls.length,2);assert.match(calls[1].sql,/INSERT INTO pasture_steward_audit/);
+ assert.deepEqual(calls[1].params,[operator.id,id,'account_support']);
+});
+test('audit failure fails closed',async()=>{
+ const {handler}=fixture({db:()=>async(sql)=>{if(sql.startsWith('SELECT'))return [row];throw Error('audit failed')}});
+ const r=response();await handler(post,r);assert.equal(r.code,503);assert.ok(!r.body.email);
+});
