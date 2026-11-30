@@ -59,6 +59,19 @@ test("private upload, moderation, atomic public feed and withdrawal", async t =>
   await act(owner,"submit",{revision:rev-1},409);
   assert.equal((await call(other)).body.albums.length,0);
   const asset=(await call(owner)).body.albums[0].photos[0].id;
+  const correction={asset,alt:"山间小径",caption:"沿山脊同行"};
+  await act(other,"edit_caption",correction,404);
+  await act(reviewer,"edit_caption",correction,403);
+  await act(owner,"edit_caption",{...correction,revision:rev-1},409);
+  await act(owner,"edit_caption",{...correction,caption:" "},400);
+  await act(owner,"edit_caption",correction);
+  const corrected=(await call(owner)).body.albums[0].photos[0];
+  assert.equal(corrected.id,asset);
+  assert.equal(corrected.alt,correction.alt);
+  assert.equal(corrected.caption,correction.caption);
+  const correctedReceipt=(await call(owner,null,receiptQuery)).body;
+  assert.equal(correctedReceipt.asset,asset);
+  assert.equal(correctedReceipt.caption,correction.caption);
   const preview="?preview="+asset, pub="?photo="+asset, feed="?feed=published";
   assert.equal((await call("",null,preview)).code,401);
   assert.equal((await call(other,null,preview)).code,404);
@@ -69,6 +82,8 @@ test("private upload, moderation, atomic public feed and withdrawal", async t =>
   assert.equal(info.format,"webp");
   assert.equal(info.exif,undefined);
   await act(owner,"submit");
+  await act(owner,"edit_caption",correction,403);
+  await act(reviewer,"edit_caption",correction,403);
   await act(owner,"review",{asset,approved:true},403);
   await act(reviewer,"approve",{},403);
   await act(reviewer,"review",{asset,approved:true});
@@ -80,6 +95,8 @@ test("private upload, moderation, atomic public feed and withdrawal", async t =>
   await act(reviewer,"publish");
   const published=(await call("",null,feed)).body.albums[0];
   assert.equal(published.photos[0].src,"/api/tent-media"+pub);
+  assert.equal(published.photos[0].caption,correction.caption);
+  await act(owner,"edit_caption",correction,403);
   assert.equal(published.owner_id,undefined);
   assert.deepEqual((await call("",null,pub)).body,display);
   await act(reviewer,"withdraw");
