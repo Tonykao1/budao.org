@@ -53,6 +53,33 @@ async function load() {
   document.querySelector("main").hidden = false;
   const root = document.querySelector("#albums");
   root.replaceChildren();
+  if(steward){
+    const relay=element("section","");
+    relay.append(element("h2","私有中转入库"));
+    root.append(relay);
+    try{
+      const {batches}=await request(null,"?relay=pending");
+      if(!batches.length)relay.append(element("p","暂无待导入相册"));
+      for(const batch of batches){
+        const row=element("article","");
+        row.append(element("span",batch.title+" · "+batch.date+" · "+batch.received+"/"+batch.expected+" 张"));
+        if(batch.album){row.append(element("span","已导入"));relay.append(row);continue;}
+        const form=document.createElement("form");
+        const label=element("label",""), check=document.createElement("input");
+        check.type="checkbox";check.required=true;
+        label.append(check,element("span","确认已取得照片公开展示授权，涉及未成年人时已获监护人同意"));
+        const button=element("button","导入为私有草稿");
+        button.disabled=batch.received!==batch.expected;
+        form.append(label,button);
+        form.onsubmit=event=>{
+          event.preventDefault();
+          if(busy||pendingAlbum||!check.checked)return;
+          change({action:"import_relay",batch:batch.id,consent:true},form);
+        };
+        row.append(form);relay.append(row);
+      }
+    }catch(error){relay.append(element("p","中转暂存区暂不可用，原有媒体管理不受影响。"));}
+  }
   for (const album of albums) {
     const box = element("section","");
     root.append(box);
