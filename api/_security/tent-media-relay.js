@@ -10,7 +10,10 @@ async function listRelay(db,actor) {
     FROM tent_media_relay_batches b LEFT JOIN tent_media_relay_items i ON i.batch_id=b.id
     WHERE b.expires_at>now() AND (b.claimed_by IS NULL OR b.claimed_by=$1)
     GROUP BY b.id ORDER BY b.created_at DESC LIMIT 30`,[actor.id]);
-  return {batches:rows};
+  const {rows:[expired]}=await db.query(`SELECT count(DISTINCT b.id)::int AS batches,count(i.position)::int AS photos
+    FROM tent_media_relay_batches b JOIN tent_media_relay_items i ON i.batch_id=b.id
+    WHERE b.claimed_album_id IS NULL AND b.expires_at<=now()`);
+  return {batches:rows,expired};
 }
 async function importRelay(db,actor,body) {
   requireSteward(actor);
@@ -47,4 +50,22 @@ async function importRelay(db,actor,body) {
     return {...album,recovered:false};
   }catch(error){await db.query("ROLLBACK");throw error;}
 }
-module.exports={listRelay,importRelay};
+async function purgeExpiredRelay(db,actor,body){
+  requireSteward(actor);
+  if(body.confirm!==true)fail(400,"confirmation_required");
+  await db.query("BEGIN");
+  try{
+    // Lock eligible batches before deleting their redundant expired payloads.
+    // Keep manifests as expiry/claim records; never touch imported albums.
+    const {rows:removed}=await db.query(`WITH expired AS (
+      SELECT id FROM tent_media_relay_batches
+      WHERE claimed_album_id IS NULL AND expires_at<=now()
+      ORDER BY id FOR UPDATE
+    )
+    DELETE FROM tent_media_relay_items i USING expired e
+    WHERE i.batch_id=e.id RETURNING i.batch_id`);
+    await db.query("COMMIT");
+    return {purged:removed.length,batches:new Set(removed.map(r=>r.batch_id)).size};
+  }catch(error){await db.query("ROLLBACK");throw error;}
+}
+module.exports={listRelay,importRelay,purgeExpiredRelay};
