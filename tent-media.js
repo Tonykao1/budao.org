@@ -17,6 +17,7 @@ function publicAlbumUrl(albumId) {
   return "/yhzd.html?album=" + encodeURIComponent(albumId);
 }
 let busy = false;
+let pendingAlbum = null;
 async function checkPublished(album) {
   statusText.textContent = "正在以访客身份核验公开相册和全部照片…";
   const result = await TentMediaVerify.verify(fetch.bind(window),album.id,album.photos.map(photo=>photo.id));
@@ -24,7 +25,7 @@ async function checkPublished(album) {
   return result;
 }
 async function change(body,form,album) {
-  if (busy) return;
+  if (busy || pendingAlbum) { statusText.textContent = "请先完成或退出本次照片上传"; return; }
   busy = true;
   statusText.textContent = "正在保存…";
   try {
@@ -60,7 +61,7 @@ async function load() {
     function button(parent,text,action,extra={}) {
       const btn = element("button",text);
       btn.onclick = () => {
-        if (busy || batchPending) { statusText.textContent = "请先完成或退出本次照片上传"; return; }
+        if (busy || pendingAlbum || batchPending) { statusText.textContent = "请先完成或退出本次照片上传"; return; }
         if (["withdraw","remove","publish"].includes(action) && !confirm("确认"+text+"？")) return;
         change({album:album.id,revision:album.revision,action,...extra},undefined,album);
       };
@@ -80,6 +81,7 @@ async function load() {
     if (album.mine && album.state==="draft") {
       const form = document.querySelector("#upload").content.firstElementChild.cloneNode(true);
       const descriptions = form.querySelector(".descriptions");
+      let batch = null;
       form.elements.photo.onchange = () => {
         descriptions.replaceChildren();
         for (const file of form.elements.photo.files) {
@@ -96,30 +98,35 @@ async function load() {
       resetBatch.hidden = true;
       resetBatch.onclick = async () => {
         if (busy || !confirm("已成功入库的照片会保留；未入库的照片和本次未保存说明将清除。确认退出？")) return;
-        try { await load(); }
+        busy = true;
+        try { await load(); pendingAlbum=null; }
         catch(error) { statusText.textContent=error.message; }
+        finally { busy=false; }
       };
       form.append(resetBatch);
       form.onsubmit = async event => {
         event.preventDefault();
-        if (busy) return;
+        if (busy || (pendingAlbum && pendingAlbum!==album.id)) return;
         busy = true;
-        const files = Array.from(form.elements.photo.files);
-        const inputs = Array.from(descriptions.querySelectorAll("input"), input => input.value.trim());
+        if(!batch) batch={files:Array.from(form.elements.photo.files),inputs:Array.from(descriptions.querySelectorAll("input"),input=>input.value.trim()),cursor:0,payload:null,saved:0,recovered:0};
+        const {files,inputs}=batch;
         const failures = [];
-        let saved = 0, recovered = 0;
         batchPending = true;
+        pendingAlbum=album.id;
         const controls = Array.from(form.elements);
         controls.forEach(control => { control.disabled = true; });
         try {
-          for (const [index,file] of files.entries()) {
+          while(batch.cursor<files.length) {
+            const index=batch.cursor,file=files[index];
             statusText.textContent = "正在处理 " + (index+1) + "/" + files.length + " · " + file.name;
             try {
-              const image = await TentMediaUpload.payload(file);
+              const image = batch.payload ||= await TentMediaUpload.payload(file);
               const body = {action:"upload",album:album.id,revision:album.revision,alt:inputs[index],consent:true,...image};
               const result = await TentMediaRetry.upload(request,(id,hash)=>request(null,"?album="+encodeURIComponent(id)+"&receipt="+encodeURIComponent(hash)),body);
               album.revision = result.revision;
-              if(result.recovered) recovered++; else saved++;
+              if(result.recovered) batch.recovered++; else batch.saved++;
+              batch.cursor++;
+              batch.payload=null;
             } catch (error) {
               failures.push(file.name + "：" + error.message);
               if(index+1 < files.length) failures.push("尚未处理："+files.slice(index+1).map(f=>f.name).join("、"));
@@ -127,13 +134,15 @@ async function load() {
             }
           }
           if(!failures.length) {
-            try { await load(); batchPending=false; }
+            try { await load(); batchPending=false; pendingAlbum=null; }
             catch { failures.push("相册列表暂未刷新，可重新核验本批"); }
           }
           resetBatch.hidden = !failures.length;
-          statusText.textContent = ["本次新增 "+saved+" 张","已核实入库 "+recovered+" 张",...failures,...(failures.length?["本页保留所选文件和说明，可重新点击上传继续"]:[])].join(" · ");
+          statusText.textContent = ["本批新增 "+batch.saved+" 张","本批已核实入库 "+batch.recovered+" 张",...failures,...(failures.length?["本页保留所选文件和说明，可重新点击上传继续"]:[])].join(" · ");
         } finally {
-          controls.forEach(control => { control.disabled = false; });
+          controls.forEach(control => { control.disabled = batchPending && control!==resetBatch && control.type!=="submit"; });
+          const submitButton=form.querySelector('button:not([type])');
+          if(submitButton) submitButton.disabled=false;
           busy = false;
         }
       };
@@ -152,7 +161,7 @@ async function load() {
       link.href = publicAlbumUrl(album.id);
       const verifyButton = element("button","重新核验公开照片");
       verifyButton.onclick = async () => {
-        if (busy) return;
+        if (busy || pendingAlbum) return;
         busy = true;
         verifyButton.disabled = true;
         try { await checkPublished(album); }
@@ -171,5 +180,5 @@ document.querySelector("#create").onsubmit = event => {
 };
 load().catch(error => { statusText.textContent = error.message; });
 window.addEventListener("pageshow", event => {
-  if (event.persisted) load().catch(error => { statusText.textContent = error.message; });
+  if (event.persisted && !busy && !pendingAlbum) load().catch(error => { statusText.textContent = error.message; });
 });
