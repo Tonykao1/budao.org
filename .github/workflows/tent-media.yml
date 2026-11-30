@@ -5,6 +5,7 @@ on:
       - 'api/_security/tent-media*'
       - 'db/migrations/*tent_media*'
       - 'tent-media.*'
+      - 'tent-media-*.js'
       - 'test/tent-media*'
       - '.github/workflows/tent-media.yml'
 permissions:
