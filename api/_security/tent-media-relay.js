@@ -6,7 +6,7 @@ function requireSteward(actor){if(!isSteward(actor))fail(403,"relay_forbidden");
 async function listRelay(db,actor) {
   requireSteward(actor);
   const {rows}=await db.query(`SELECT b.id,b.title,b.location,b.activity_date::text AS date,b.expected_count AS expected,
-    count(i.position)::int AS received,b.claimed_album_id AS album
+    CASE WHEN b.claimed_album_id IS NOT NULL THEN b.expected_count ELSE count(i.position)::int END AS received,b.claimed_album_id AS album
     FROM tent_media_relay_batches b LEFT JOIN tent_media_relay_items i ON i.batch_id=b.id
     WHERE b.expires_at>now() AND (b.claimed_by IS NULL OR b.claimed_by=$1)
     GROUP BY b.id ORDER BY b.created_at DESC LIMIT 30`,[actor.id]);
@@ -41,6 +41,8 @@ async function importRelay(db,actor,body) {
       album=await mutateInTransaction(db,actor,{action:"upload",album:album.id,revision:album.revision,alt:item.alt,caption:item.caption,consent:true},image);
     }
     await db.query("UPDATE tent_media_relay_batches SET claimed_album_id=$1,claimed_by=$2 WHERE id=$3",[album.id,actor.id,batch.id]);
+    // Once durable media objects are inserted in this transaction, discard the redundant inbox payloads.
+    await db.query("DELETE FROM tent_media_relay_items WHERE batch_id=$1",[batch.id]);
     await db.query("COMMIT");
     return {...album,recovered:false};
   }catch(error){await db.query("ROLLBACK");throw error;}
