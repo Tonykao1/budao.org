@@ -9,7 +9,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){$('reveal'
 window.addEventListener('pagehide',()=>{clearSecret();$('dashboard').hidden=true;$('residents').replaceChildren();$('stats').replaceChildren()});
 window.addEventListener('pageshow',e=>{if(e.persisted)load()});
 async function load(){
- $('dashboard').hidden=true;$('residents').replaceChildren();$('stats').replaceChildren();
+ $('dashboard').hidden=true;$('residents').replaceChildren();$('stats').replaceChildren();$('subscriptionStatus').textContent='尚未开放订阅统计。';
  try{
   const r=await fetch(api+'&page='+page,{credentials:'same-origin',cache:'no-store'});
   const d=await r.json();
@@ -27,6 +27,7 @@ async function load(){
    btn.addEventListener('click',()=>{clearSecret();selected=row.id;$('reveal').showModal()});item.append(btn);$('residents').append(item)
   }
   $('page').textContent='第 '+page+' 页';$('prev').disabled=page===1;$('next').disabled=page*d.pageSize>=d.stats.total;
+  $('subscriptionStatus').textContent=d.subscriptions?.unavailable?'订阅统计暂不可用。':d.subscriptions?'已自愿订阅：'+d.subscriptions.subscribed+' 人':'尚未开放订阅统计。';
   $('dashboard').hidden=false;
  }catch(_){$('notice').textContent='牧场管家暂未启用或服务不可用。';}
 }
