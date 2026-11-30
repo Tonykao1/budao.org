@@ -42,7 +42,7 @@ async function change(body,form,album) {
     }
     form?.reset();
     await load();
-    statusText.textContent = "已保存";
+    statusText.textContent = body.action==="purge_expired_relay" ? "已清理 "+saved.purged+" 张过期暂存照片" : "已保存";
   } catch (error) {
     statusText.textContent = error.message;
     await load().catch(()=>{});
@@ -58,7 +58,17 @@ async function load() {
     relay.append(element("h2","私有中转入库"));
     root.append(relay);
     try{
-      const {batches}=await request(null,"?relay=pending");
+      const {batches,expired}=await request(null,"?relay=pending");
+      if(expired?.photos>0){
+        const purge=element("button","清理过期暂存照片（"+expired.photos+" 张）");
+        purge.type="button";
+        purge.onclick=()=>{
+          if(busy||pendingAlbum)return;
+          if(!confirm("仅清理已过期、尚未导入的数据库暂存照片，不影响正式相册或 Google Drive 中转文件。确认清理？"))return;
+          change({action:"purge_expired_relay",confirm:true});
+        };
+        relay.append(purge);
+      }
       if(!batches.length)relay.append(element("p","暂无待导入相册"));
       for(const batch of batches){
         const row=element("article","");
