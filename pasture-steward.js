@@ -1,20 +1,20 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id),api='/api/pasture-auth?steward=1';
-let page=1,selected=null,epoch=0,timer,viewEpoch=0;
-const viewPages={subscriber:1,audit:1};
+let page=1,selected=null,epoch=0,timer,loadEpoch=0;
+const viewPages={subscriber:1,audit:1},viewEpoch={subscriber:0,audit:0};
 function el(tag,value){const node=document.createElement(tag);node.textContent=value;return node}
 function clearSecret(){epoch++;clearTimeout(timer);$('email').textContent='';$('revealNotice').textContent='';$('revealForm').reset();selected=null}
 $('reveal').addEventListener('close',clearSecret);
 $('closeReveal').addEventListener('click',()=>$('reveal').close());
 document.addEventListener('visibilitychange',()=>{if(document.hidden){$('reveal').close();clearSecret()}});
-window.addEventListener('pagehide',()=>{clearSecret();clearViews();$('dashboard').hidden=true;$('residents').replaceChildren();$('stats').replaceChildren()});
+window.addEventListener('pagehide',()=>{loadEpoch++;clearSecret();clearViews();$('dashboard').hidden=true;$('residents').replaceChildren();$('stats').replaceChildren()});
 window.addEventListener('pageshow',e=>{if(e.persisted)load()});
-function clearViews(){viewEpoch++;for(const k of ['subscriber','audit']){$(k+'Section').hidden=true;$(k+'List').replaceChildren();$(k+'Pager').hidden=true;viewPages[k]=1;}}
+function clearViews(){for(const k of ['subscriber','audit']){viewEpoch[k]++;$(k+'Section').hidden=true;$(k+'List').replaceChildren();$(k+'Pager').hidden=true;viewPages[k]=1;}}
 async function load(){
- clearViews();$('dashboard').hidden=true;$('residents').replaceChildren();$('stats').replaceChildren();$('subscriptionStatus').textContent='尚未开放订阅统计。';
+ const stamp=++loadEpoch;clearViews();$('dashboard').hidden=true;$('residents').replaceChildren();$('stats').replaceChildren();$('subscriptionStatus').textContent='尚未开放订阅统计。';
  try{
   const r=await fetch(api+'&page='+page,{credentials:'same-origin',cache:'no-store'});
-  const d=await r.json();
+  const d=await r.json();if(stamp!==loadEpoch)return;
   if(r.status===403){$('notice').textContent='仅帐篷管家可访问。请返回帐篷登录。';return}
   if(!r.ok||!d.ok)throw Error('unavailable');
   $('notice').textContent='居民档案 · 北京时间 · 含管理员及可能的测试账户';
@@ -31,13 +31,14 @@ async function load(){
   $('page').textContent='第 '+page+' 页';$('prev').disabled=page===1;$('next').disabled=page*d.pageSize>=d.stats.total;
   $('subscriptionStatus').textContent=d.subscriptions?.unavailable?'订阅统计暂不可用。':d.subscriptions?'已自愿订阅：'+d.subscriptions.subscribed+' 人':'尚未开放订阅统计。';
   $('subscriberSection').hidden=false;$('auditSection').hidden=false;$('dashboard').hidden=false;
- }catch(_){$('notice').textContent='牧场管家暂未启用或服务不可用。';}
+ }catch(_){if(stamp===loadEpoch)$('notice').textContent='牧场管家暂未启用或服务不可用。';}
 }
 $('prev').addEventListener('click',()=>{if(page>1){page--;load()}});
 $('next').addEventListener('click',()=>{page++;load()});
 $('revealForm').addEventListener('submit',async e=>{
  e.preventDefault();if(!selected)return;
  const form=e.currentTarget,button=form.querySelector('[type=submit]'),id=selected,stamp=++epoch;
+ clearTimeout(timer);
  const password=form.elements.password.value,purpose=form.elements.purpose.value;
  form.elements.password.value='';$('email').textContent='';$('revealNotice').textContent='正在验证……';button.disabled=true;
  try{
@@ -50,11 +51,11 @@ $('revealForm').addEventListener('submit',async e=>{
  finally{button.disabled=false}
 });
 async function loadView(k){
- const stamp=++viewEpoch, current=viewPages[k],list=$(k+'List'),pager=$(k+'Pager');
+ const stamp=++viewEpoch[k], current=viewPages[k],list=$(k+'List'),pager=$(k+'Pager');
  list.replaceChildren();pager.hidden=true;list.append(el('p','正在读取……'));
  try{
   const r=await fetch(api+'&view='+(k==='subscriber'?'subscribers':'audit')+'&page='+current,{credentials:'same-origin',cache:'no-store'}),d=await r.json();
-  if(stamp!==viewEpoch)return;
+  if(stamp!==viewEpoch[k])return;
   if(!r.ok||!d.ok)throw Error('unavailable');
   const rows=k==='subscriber'?d.subscribers:d.events;
   list.replaceChildren();
@@ -66,7 +67,7 @@ async function loadView(k){
    list.append(item);
   }
   $(k+'Page').textContent='第 '+current+' 页';$(k+'Prev').disabled=current<=1;$(k+'Next').disabled=!d.hasNext;pager.hidden=false;
- }catch(_){if(stamp===viewEpoch){list.replaceChildren(el('p','暂不可用，未读取任何记录。'));}}
+ }catch(_){if(stamp===viewEpoch[k]){list.replaceChildren(el('p','暂不可用，未读取任何记录。'));}}
 }
 for(const k of ['subscriber','audit']){
  $(k==='subscriber'?'loadSubscribers':'loadAudit').onclick=()=>{viewPages[k]=1;loadView(k)};
