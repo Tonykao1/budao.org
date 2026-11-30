@@ -48,6 +48,16 @@ test("prayer panel masks the large entrance characters with a translucent froste
   assert.match(prayerCss, /\.prayer-room\s*\{[^}]*background:\s*linear-gradient\([^}]*rgba\(/s);
   assert.match(prayerCss, /\.prayer-room\s*\{[^}]*backdrop-filter:\s*blur\(/s);
   assert.match(prayerCss, /\.prayer-room\s*\{[^}]*-webkit-backdrop-filter:\s*blur\(/s);
-  assert.match(html, /href="tent-style\.css\?v=20261116-prayer-glass"/);
+  assert.match(html, /href="tent-style\.css\?v=20261130-light"/);
   assert.match(html, /href="tent-prayer\.css\?v=20261116-prayer-glass"/);
+});
+
+test("light is the fourth quiet tent entrance and uses the shared visual language", () => {
+  const html = fs.readFileSync(path.join(__dirname,"../tent.html"),"utf8");
+  const css = fs.readFileSync(path.join(__dirname,"../tent-style.css"),"utf8");
+  const entry=html.match(/<section class="tent-entrance"[^>]*>([\s\S]*?)<\/section>/)[1];
+  assert.deepEqual([...entry.matchAll(/<span>([步道祷光])<\/span>/g)].map(m=>m[1]),["步","道","祷","光"]);
+  assert.match(entry, /class="path-choice light-path-choice" href="\/tent-media\.html">\s*<span>光<\/span>\s*<small>让恩典被看见<\/small>/);
+  assert.doesNotMatch(entry,/>媒体管理</);
+  assert.match(css,/\.tent-entrance\s*\{[^}]*max-height: 86svh;[^}]*overflow-y: auto;/s);
 });
