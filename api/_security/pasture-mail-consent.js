@@ -36,7 +36,7 @@ function makeHandler(deps={}){
    const q=db();
    if(req.method==='GET'){
     const row=(await q('SELECT subscribed,consent_version AS "consentVersion",changed_at AS "changedAt" FROM pasture_mail_preferences WHERE user_id=$1::uuid',[user.id]))[0];
-    return reply(200,{ok:true,subscribed:row?.subscribed===true,consentVersion:VERSION,notice:NOTICE,changedAt:row?.changedAt||null});
+    return reply(200,{ok:true,subscribed:row?.subscribed===true&&row?.consentVersion===VERSION,consentVersion:VERSION,notice:NOTICE,changedAt:row?.changedAt||null});
    }
    // State and evidence written atomically, only on actual preference/version changes.
    // Resident ID derives exclusively from the authenticated session.
