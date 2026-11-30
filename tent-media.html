@@ -8,4 +8,4 @@
 <header><h1>媒体管理</h1><a href="/tent.html">返回帐篷</a></header><p role="status" id="status"></p>
 <main hidden><section><h2>新建活动相册</h2><form id="create"><label>活动名称<input name="title" maxlength="120" required></label><label>地点<input name="location" maxlength="100" required></label><label>活动日期<input name="date" type="date" required></label><button>建立草稿</button></form></section><div id="albums"></div></main>
 <template id="upload"><form><label>选择照片（可多选，每张原图最大 64 MiB）<input name="photo" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" required></label><div class="descriptions"></div><label><span><input type="checkbox" required> 已取得公开展示授权，涉及未成年人时已获监护人同意</span></label><button>上传照片</button></form></template>
-<script src="/tent-media-upload.js" defer></script><script src="/tent-media.js" defer></script></html>
+<script src="/tent-media-upload.js" defer></script><script src="/tent-media-verify.js" defer></script><script src="/tent-media.js" defer></script></html>
