@@ -49,6 +49,11 @@ test("MI-01: private relay imports once under steward identity and never publish
   assert.equal(again.body.id,album.id);
   assert.equal(again.body.revision,album.revision);
   assert.equal(again.body.recovered,true);
+  const claimed=(await call(steward,null,"?relay=pending")).body.batches.find(b=>b.id===batch);
+  assert.equal(claimed.received,2);
+  assert.equal(claimed.album,album.id);
+  const {rows:[remaining]}=await db.query("SELECT count(*)::int AS n FROM tent_media_relay_items WHERE batch_id=$1",[batch]);
+  assert.equal(remaining.n,0);
   const own=(await call(steward)).body.albums;
   assert.equal(own.length,1);
   assert.deepEqual(own[0].photos.map(p=>p.caption),["测试说明 0","测试说明 1"]);
