@@ -4,3 +4,8 @@
 - Production only, off by default: PASTURE_STEWARD_ENABLED=1 enables directory; PASTURE_STEWARD_REVEAL_ENABLED=1 enables individual reveal. Never attach production DB to a preview or enable access in previews.
 - Before enablement: verify production database binding; review and apply db/migrations/pasture-steward-audit.sql on isolated test DB then production with authorization; run node --test test/pasture-steward.test.js; verify non-steward/expired session, XSS/no-store, bad password, audit failure, disabled flags, real synthetic registration and card ledger, mobile layout. No real email decryption during testing.
 - PS-02 bulk export is intentionally postponed until consent and scoped export controls are designed. Audit retention and access review remain release gates.
+
+## PS-03: consent
+- Resident communication preferences are separate from account registration. No existing user is opted in by migration. Explicit subscribe/unsubscribe only; preference and event are atomically committed, keyed solely by authenticated active resident ID.
+- Apply db/migrations/pasture-mail-consent.sql on synthetic database first. Production-only PASTURE_MAIL_CONSENT_ENABLED=1, off by default. No sending or export yet. A future sender must recheck current consent immediately before each send and supply a direct unsubscribe mechanism; retention and deletion procedures require review before launch.
+- Verify logged-out/expired and wrong-user requests, opt-in and withdrawal, atomic rollback, old consent version rejection, mobile entry placement, and no changes to pasture core artwork. The release gate now pins the existing 20261128praise41 cache version instead of the stale October tag.
