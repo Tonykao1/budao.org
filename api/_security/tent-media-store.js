@@ -9,13 +9,19 @@ function value(s,max,required=true) {
   return s.trim();
 }
 async function mutate(db,actor,b,image) {
+  await db.query("BEGIN");
+  try {
+    const result=await mutateInTransaction(db,actor,b,image);
+    await db.query("COMMIT");
+    return result;
+  } catch(error) { await db.query("ROLLBACK"); throw error; }
+}
+async function mutateInTransaction(db,actor,b,image) {
   const q = async (sql,args=[]) => (await db.query(sql,args)).rows;
   const steward = isSteward(actor);
   const action = b.action;
   const id = action === "create" ? randomUUID() : b.album;
   if (!uuid.test(id)) fail(400,"invalid_album");
-  await q("BEGIN");
-  try {
     if (action === "create") {
       await q("SELECT pg_advisory_xact_lock(2601128)");
       const [counts] = await q("SELECT count(*) AS total,count(*) FILTER (WHERE owner_id=$1) AS mine FROM tent_media_albums",[actor.id]);
@@ -28,7 +34,7 @@ async function mutate(db,actor,b,image) {
     if (action !== "create" && b.revision !== album.revision) fail(409,"revision_conflict");
     const assets = await q("SELECT "+assetFields+" FROM tent_media_assets WHERE album_id=$1 ORDER BY position",[id]);
     let state = album.state;
-    if (["upload","remove"].includes(action) && !canEdit(actor,album)) fail(403,"draft_required");
+    if (["upload","remove","edit_caption"].includes(action) && !canEdit(actor,album)) fail(403,"draft_required");
     if (action === "upload") {
       if (assets.length >= 24) fail(429,"photo_quota");
       if (b.consent !== true) fail(400,"consent_required");
@@ -46,6 +52,11 @@ async function mutate(db,actor,b,image) {
       const inserted = await q("INSERT INTO tent_media_assets(id,album_id,private_object_key,sha256,mime_type,bytes,alt_text,caption,position,consent_confirmed) VALUES($1,$2,$3,$4,'image/webp',$5,$6,$7,$8,true) ON CONFLICT(album_id,sha256) DO NOTHING RETURNING id",[aid,id,aid,image.sha,image.master.length,manualAlt || caption.slice(0,150),caption,position]);
       if (!inserted.length) fail(409,"duplicate_photo");
       await q("INSERT INTO tent_media_objects VALUES($1,$2,$3)",[aid,image.master,image.display]);
+    } else if (action === "edit_caption") {
+      if (!assets.some(a=>a.id===b.asset)) fail(404,"photo_missing");
+      const alt=value(b.alt,150);
+      const caption=value(b.caption,180);
+      await q("UPDATE tent_media_assets SET alt_text=$1,caption=$2 WHERE id=$3 AND album_id=$4",[alt,caption,b.asset,id]);
     } else if (action === "remove" || action === "review") {
       if (!assets.some(a => a.id === b.asset)) fail(404,"photo_missing");
       if (action === "review") {
@@ -70,9 +81,7 @@ async function mutate(db,actor,b,image) {
     }
     const [result] = await q("UPDATE tent_media_albums SET state=$1,revision=revision+1,updated_at=now(),published_on=CASE WHEN $1='published' THEN (now() AT TIME ZONE 'Asia/Shanghai')::date ELSE published_on END WHERE id=$2 RETURNING id,revision,state",[state,id]);
     await q("INSERT INTO tent_media_audit(id,album_id,actor_id,action,revision) VALUES($1,$2,$3,$4,$5)",[randomUUID(),id,actor.id,action,result.revision]);
-    await q("COMMIT");
     return result;
-  } catch (error) { await q("ROLLBACK"); throw error; }
 }
 async function list(db,actor) {
   const {rows} = await db.query(`SELECT t.id,t.title,t.location,t.activity_date::text AS date,t.published_on::text AS "publishedOn",t.state,t.revision,t.owner_id,
@@ -82,4 +91,4 @@ async function list(db,actor) {
   if (actor) return {albums:rows.map(({owner_id,...a})=>({...a,mine:owner_id===actor.id})),steward:isSteward(actor)};
   return {albums:rows.map(({id,title,location,date,publishedOn,photos})=>({id,title,location,date,publishedOn,published:true,photos:photos.map(p=>({...p,heroEligible:false,src:"/api/tent-media?photo="+p.id}))}))};
 }
-module.exports = {mutate,list,uuid,fail};
+module.exports = {mutate,mutateInTransaction,list,uuid,fail};

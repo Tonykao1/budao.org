@@ -31,6 +31,24 @@ function handler(getPool=database) {
           res.setHeader("Content-Type","image/webp");
           return res.status(200).send(Buffer.from(rows[0].display));
         }
+        // Owner-only, read-only receipt for recovery from a lost upload response.
+        if (query.has("receipt")) {
+          if (!actor) fail(401,"unauthorized");
+          const albumId = query.get("album"), hash = query.get("receipt");
+          if (!uuid.test(albumId || "") || !/^[a-f0-9]{64}$/.test(hash || "")) fail(400,"invalid_receipt");
+          const {rows} = await getPool().query(`SELECT t.revision,t.state,a.id AS asset,a.alt_text AS alt,a.caption
+            FROM tent_media_albums t LEFT JOIN tent_media_assets a ON a.album_id=t.id AND a.sha256=$3
+            LEFT JOIN tent_media_objects o ON o.asset_id=a.id
+            WHERE t.id=$1 AND t.owner_id=$2 AND (a.id IS NULL OR o.asset_id IS NOT NULL)`,[albumId,actor.id,hash]);
+          if (!rows.length) fail(404,"album_missing");
+          const row = rows[0];
+          return sendJson(res,200,{id:albumId,revision:row.revision,state:row.state,asset:row.asset || null,alt:row.alt || null,caption:row.caption || null});
+        }
+        if(query.get("relay")==="pending") {
+          if(!actor)fail(401,"unauthorized");
+          if(!isSteward(actor))fail(403,"relay_forbidden");
+          return sendJson(res,200,await require("./tent-media-relay").listRelay(getPool(),actor));
+        }
         const publicFeed = query.get("feed") === "published";
         if (!actor && !publicFeed) fail(401,"unauthorized");
         return sendJson(res,200,await list(getPool(),publicFeed ? null : actor));
@@ -43,6 +61,16 @@ function handler(getPool=database) {
       if (!consume("tent-media:"+actor.id,60,60000)) fail(429,"rate_limited");
       const b = parsed.body;
       const db = getPool();
+      if(b.action==="purge_expired_relay"){
+        if(!isSteward(actor))fail(403,"relay_forbidden");
+        client=await db.connect();
+        return sendJson(res,200,await require("./tent-media-relay").purgeExpiredRelay(client,actor,b));
+      }
+      if(b.action==="import_relay"){
+        if(!isSteward(actor))fail(403,"relay_forbidden");
+        client=await db.connect();
+        return sendJson(res,200,await require("./tent-media-relay").importRelay(client,actor,b));
+      }
       let image;
       if (b.action === "upload") {
         if (!uuid.test(b.album)) fail(400,"invalid_album");
