@@ -9,13 +9,19 @@ function value(s,max,required=true) {
   return s.trim();
 }
 async function mutate(db,actor,b,image) {
+  await db.query("BEGIN");
+  try {
+    const result=await mutateInTransaction(db,actor,b,image);
+    await db.query("COMMIT");
+    return result;
+  } catch(error) { await db.query("ROLLBACK"); throw error; }
+}
+async function mutateInTransaction(db,actor,b,image) {
   const q = async (sql,args=[]) => (await db.query(sql,args)).rows;
   const steward = isSteward(actor);
   const action = b.action;
   const id = action === "create" ? randomUUID() : b.album;
   if (!uuid.test(id)) fail(400,"invalid_album");
-  await q("BEGIN");
-  try {
     if (action === "create") {
       await q("SELECT pg_advisory_xact_lock(2601128)");
       const [counts] = await q("SELECT count(*) AS total,count(*) FILTER (WHERE owner_id=$1) AS mine FROM tent_media_albums",[actor.id]);
@@ -75,9 +81,7 @@ async function mutate(db,actor,b,image) {
     }
     const [result] = await q("UPDATE tent_media_albums SET state=$1,revision=revision+1,updated_at=now(),published_on=CASE WHEN $1='published' THEN (now() AT TIME ZONE 'Asia/Shanghai')::date ELSE published_on END WHERE id=$2 RETURNING id,revision,state",[state,id]);
     await q("INSERT INTO tent_media_audit(id,album_id,actor_id,action,revision) VALUES($1,$2,$3,$4,$5)",[randomUUID(),id,actor.id,action,result.revision]);
-    await q("COMMIT");
     return result;
-  } catch (error) { await q("ROLLBACK"); throw error; }
 }
 async function list(db,actor) {
   const {rows} = await db.query(`SELECT t.id,t.title,t.location,t.activity_date::text AS date,t.published_on::text AS "publishedOn",t.state,t.revision,t.owner_id,
@@ -87,4 +91,4 @@ async function list(db,actor) {
   if (actor) return {albums:rows.map(({owner_id,...a})=>({...a,mine:owner_id===actor.id})),steward:isSteward(actor)};
   return {albums:rows.map(({id,title,location,date,publishedOn,photos})=>({id,title,location,date,publishedOn,published:true,photos:photos.map(p=>({...p,heroEligible:false,src:"/api/tent-media?photo="+p.id}))}))};
 }
-module.exports = {mutate,list,uuid,fail};
+module.exports = {mutate,mutateInTransaction,list,uuid,fail};
