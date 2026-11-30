@@ -39,7 +39,14 @@ function makeHandler(deps={}){
         // Both queries project only explicitly permitted fields; card ledger is authoritative.
         const stats=(await q("SELECT count(*)::int AS total,count(*) FILTER(WHERE status='ACTIVE')::int AS active,count(*) FILTER(WHERE created_at >= date_trunc('day',now() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai')::int AS today,count(*) FILTER(WHERE created_at >= now()-interval '7 days')::int AS recent,(SELECT count(*)::int FROM pasture_sheep) AS sheep,(SELECT count(*)::int FROM pasture_cards WHERE status='ACTIVATED') AS cards FROM pasture_users"))[0];
         const rows=await q("SELECT u.id,u.email_masked AS \"emailMasked\",u.status,u.created_at AS \"createdAt\",EXISTS(SELECT 1 FROM pasture_sheep s WHERE s.user_id=u.id) AS \"hasSheep\",EXISTS(SELECT 1 FROM pasture_cards c WHERE c.user_id=u.id AND c.status='ACTIVATED') AS \"cardActivated\" FROM pasture_users u ORDER BY u.created_at DESC,u.id DESC LIMIT 50 OFFSET $1",[(page-1)*50]);
-        return reply(200,{ok:true,stats,page,pageSize:50,residents:rows,revealEnabled:env.PASTURE_STEWARD_REVEAL_ENABLED==='1'});
+        let subscriptions=null;
+        if(env.PASTURE_MAIL_CONSENT_ENABLED==='1'){
+          try{
+            const result=(await q("SELECT count(*) FILTER(WHERE p.subscribed AND p.consent_version='pasture-letter-v1' AND u.status='ACTIVE')::int AS subscribed FROM pasture_users u LEFT JOIN pasture_mail_preferences p ON p.user_id=u.id"))[0];
+            subscriptions={subscribed:result.subscribed};
+          }catch(_){subscriptions={unavailable:true};}
+        }
+        return reply(200,{ok:true,stats,page,pageSize:50,residents:rows,subscriptions,revealEnabled:env.PASTURE_STEWARD_REVEAL_ENABLED==='1'});
       }
       const parsed=requireJsonPost(request,4096);
       if(parsed.error)return reply(parsed.status,{ok:false,reason:parsed.error});
