@@ -61,6 +61,11 @@ function handler(getPool=database) {
       if (!consume("tent-media:"+actor.id,60,60000)) fail(429,"rate_limited");
       const b = parsed.body;
       const db = getPool();
+      if(b.action==="purge_expired_relay"){
+        if(!isSteward(actor))fail(403,"relay_forbidden");
+        client=await db.connect();
+        return sendJson(res,200,await require("./tent-media-relay").purgeExpiredRelay(client,actor,b));
+      }
       if(b.action==="import_relay"){
         if(!isSteward(actor))fail(403,"relay_forbidden");
         client=await db.connect();
