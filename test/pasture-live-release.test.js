@@ -10,7 +10,7 @@ test('formal tonglu entry is the resident shell and preserves the prior pasture 
   assert.match(entry, /pasture-live\.js/);
   assert.match(entry, /tonglu-core\.html/);
   assert.match(entry, /数字牧场/);
-  assert.match(core, /tonglu-pasture-v20\.html\?v=20261005freeflock/);
+  assert.match(core, /tonglu-pasture-v20\.html\?v=20261128praise41/);
   assert.match(core, /pasture-sky-engine\.js/);
   assert.doesNotMatch(core, /pasture-live\.js/);
   const vercel = JSON.parse(read('vercel.json'));
