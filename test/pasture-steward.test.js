@@ -11,7 +11,7 @@ const get={method:'GET',url:'/api/pasture-auth?steward=1&page=1',headers:{}};
 const post={method:'POST',url:'/api/pasture-auth?steward=1',headers:{'content-type':'application/json',origin:'https://budao.org',host:'budao.org'},body:{action:'revealEmail',userId:id,password:'test-password',purpose:'account_support'}};
 function fixture(overrides={}){
  const calls=[];
- const handler=makeHandler({env,auth:()=>operator,verify:()=>operator,rate:()=>true,db:()=>async(sql,params)=>{
+ const handler=makeHandler({env,auth:()=>operator,verify:()=>operator,rate:()=>true,durableRate:async()=>true,db:()=>async(sql,params)=>{
   calls.push({sql,params});
   if(sql.startsWith('SELECT count'))return [{total:1,active:1,today:1,recent:1,sheep:0,cards:0}];
   if(sql.startsWith('SELECT u.id'))return [{id,emailMasked:row.email_masked,status:'ACTIVE',hasSheep:false,cardActivated:false}];
@@ -62,4 +62,33 @@ test('single email returned only after successful audit, never logged in SQL par
 test('audit failure fails closed',async()=>{
  const {handler}=fixture({db:()=>async(sql)=>{if(sql.startsWith('SELECT'))return [row];throw Error('audit failed')}});
  const r=response();await handler(post,r);assert.equal(r.code,503);assert.ok(!r.body.email);
+});
+
+test('durable limit blocks before password check and disclosure',async()=>{
+ for(const durableRate of [async()=>false,async()=>{throw Error('database down')}]){
+  let verified=false;const {handler,calls}=fixture({durableRate,verify:()=>{verified=true;return operator}});
+  const r=response();await handler(post,r);
+  assert.ok([429,503].includes(r.code));assert.equal(verified,false);assert.equal(calls.length,0);assert.ok(!r.body.email);
+ }
+});
+test('audit view returns only authorized metadata and never queries email',async()=>{
+ const events=Array.from({length:51},(_,i)=>({id:String(i),operatorId:operator.id,residentId:id,purpose:'account_support',action:'REVEAL_EMAIL'}));
+ let seen;const {handler}=fixture({db:()=>async(sql,params)=>{seen={sql,params};return events}});
+ const r=response();await handler({...get,url:'/api/pasture-auth?steward=1&view=audit&page=2'},r);
+ assert.equal(r.code,200);assert.equal(r.body.events.length,50);assert.equal(r.body.hasNext,true);
+ assert.deepEqual(seen.params,[50]);assert.doesNotMatch(seen.sql,/email|password|ciphertext/i);
+});
+test('subscriber view is off by default, projects masked email and requires current explicit consent',async()=>{
+ let seen;const db=()=>async(sql,params)=>{seen={sql,params};return [{emailMasked:row.email_masked}]};
+ const req={...get,url:'/api/pasture-auth?steward=1&view=subscribers&page=1'};
+ let r=response();await fixture({db}).handler(req,r);assert.equal(r.code,503);assert.equal(seen,undefined);
+ r=response();await fixture({db,env:{...env,PASTURE_MAIL_CONSENT_ENABLED:'1'}}).handler(req,r);
+ assert.equal(r.code,200);assert.match(seen.sql,/p\.subscribed AND p\.consent_version='pasture-letter-v1' AND u\.status='ACTIVE'/);
+ assert.doesNotMatch(seen.sql,/email_ciphertext|email_hash/);assert.equal(r.body.subscribers[0].emailMasked,row.email_masked);
+});
+test('persistent limit uses a single atomic reservation query',async()=>{
+ const {reserve,SQL}=require('../api/_security/pasture-steward-rate');
+ assert.match(SQL,/ON CONFLICT\(operator_id\) DO UPDATE/);assert.match(SQL,/attempts<5 RETURNING attempts/);
+ assert.equal(await reserve(async(sql,params)=>{assert.deepEqual(params,[operator.id]);return [{attempts:1}]},operator.id),true);
+ assert.equal(await reserve(async()=>[],operator.id),false);
 });
