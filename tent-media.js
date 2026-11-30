@@ -7,8 +7,8 @@ function element(tag,text) {
   node.textContent = text;
   return node;
 }
-async function request(body) {
-  const response = await fetch(api,body ? {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)} : {cache:"no-store"});
+async function request(body,query="") {
+  const response = await fetch(api+query,body ? {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(45000)} : {cache:"no-store",signal:AbortSignal.timeout(15000)});
   const data = await response.json();
   if (!response.ok) throw Object.assign(Error(({unauthorized:"请先登录帐篷。",revision_conflict:"相册已有更新，请核对后重试。",duplicate_photo:"相册中已有这张照片。",media_unconfigured:"媒体数据库尚未配置。",invalid_image:"图片处理失败，请重新导出照片后再试。",photo_quota:"每本相册最多 24 张。"}[data.reason]) || data.reason || "请求失败"),{reason:data.reason,status:response.status});
   return data;
@@ -56,9 +56,11 @@ async function load() {
     const box = element("section","");
     root.append(box);
     box.append(element("h2",album.title),element("p",[album.date,album.location,labels[album.state]].join(" · ")));
+    let batchPending = false;
     function button(parent,text,action,extra={}) {
       const btn = element("button",text);
       btn.onclick = () => {
+        if (busy || batchPending) { statusText.textContent = "请先完成或退出本次照片上传"; return; }
         if (["withdraw","remove","publish"].includes(action) && !confirm("确认"+text+"？")) return;
         change({album:album.id,revision:album.revision,action,...extra},undefined,album);
       };
@@ -89,6 +91,15 @@ async function load() {
           descriptions.append(label);
         }
       };
+      const resetBatch = element("button","退出本次上传并刷新相册");
+      resetBatch.type = "button";
+      resetBatch.hidden = true;
+      resetBatch.onclick = async () => {
+        if (busy || !confirm("已成功入库的照片会保留；未入库的照片和本次未保存说明将清除。确认退出？")) return;
+        try { await load(); }
+        catch(error) { statusText.textContent=error.message; }
+      };
+      form.append(resetBatch);
       form.onsubmit = async event => {
         event.preventDefault();
         if (busy) return;
@@ -96,7 +107,8 @@ async function load() {
         const files = Array.from(form.elements.photo.files);
         const inputs = Array.from(descriptions.querySelectorAll("input"), input => input.value.trim());
         const failures = [];
-        let saved = 0, duplicates = 0, revision = album.revision;
+        let saved = 0, recovered = 0;
+        batchPending = true;
         const controls = Array.from(form.elements);
         controls.forEach(control => { control.disabled = true; });
         try {
@@ -104,20 +116,22 @@ async function load() {
             statusText.textContent = "正在处理 " + (index+1) + "/" + files.length + " · " + file.name;
             try {
               const image = await TentMediaUpload.payload(file);
-              const result = await request({action:"upload",album:album.id,revision,alt:inputs[index],consent:true,...image});
-              revision = result.revision;
-              saved++;
+              const body = {action:"upload",album:album.id,revision:album.revision,alt:inputs[index],consent:true,...image};
+              const result = await TentMediaRetry.upload(request,(id,hash)=>request(null,"?album="+encodeURIComponent(id)+"&receipt="+encodeURIComponent(hash)),body);
+              album.revision = result.revision;
+              if(result.recovered) recovered++; else saved++;
             } catch (error) {
-              if (error.reason === "duplicate_photo") { duplicates++; continue; }
               failures.push(file.name + "：" + error.message);
-              if (["revision_conflict","photo_quota","storage_quota","unauthorized","draft_required","rate_limited"].includes(error.reason)) {
-                if (index+1 < files.length) failures.push("尚未上传：" + files.slice(index+1).map(f=>f.name).join("、"));
-                break;
-              }
+              if(index+1 < files.length) failures.push("尚未处理："+files.slice(index+1).map(f=>f.name).join("、"));
+              break;
             }
           }
-          await load().catch(() => failures.push("相册列表暂未刷新，请稍后重新打开"));
-          statusText.textContent = ["已上传 " + saved + " 张","已重复 " + duplicates + " 张",...failures].join(" · ");
+          if(!failures.length) {
+            try { await load(); batchPending=false; }
+            catch { failures.push("相册列表暂未刷新，可重新核验本批"); }
+          }
+          resetBatch.hidden = !failures.length;
+          statusText.textContent = ["本次新增 "+saved+" 张","已核实入库 "+recovered+" 张",...failures,...(failures.length?["本页保留所选文件和说明，可重新点击上传继续"]:[])].join(" · ");
         } finally {
           controls.forEach(control => { control.disabled = false; });
           busy = false;
