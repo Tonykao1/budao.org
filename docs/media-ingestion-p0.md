@@ -23,3 +23,6 @@ MI-06 client verification module and tests: public feed and all WebP files, boun
 
 ## Release gates
 Run node --test test/tent-media-verify.test.js and existing media tests; verify actual staging database with synthetic images; inspect preview and anonymous public feed; separately prove MI-01 real attachment transport before declaring P0 complete. No production release before validated tests. Real images must not be used in CI without authorization; use synthetic fixtures.
+
+## Second increment (MI-02)
+Owner-only private receipt by album and transport SHA-256; no public hash or original bytes. The browser checks the receipt after network/5xx/conflict or duplicate responses, verifies caption compatibility, retries the identical revision and payload at most once after a negative receipt, and stops on other changes or unknown state. Failed batches retain the selected files and descriptions in the current page; user can retry or explicitly discard the pending selection while keeping saved photos. This is photo-level recovery within the same page, not chunk-level or cross-session resume. No DB migration. Unit and receipt authorization tests included; staging browser tests and MI-01 still required.
