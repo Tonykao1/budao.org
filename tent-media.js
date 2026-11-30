@@ -19,9 +19,11 @@ function publicAlbumUrl(albumId) {
 let busy = false;
 let pendingAlbum = null;
 async function checkPublished(album) {
-  statusText.textContent = "正在以访客身份核验公开相册和全部照片…";
-  const result = await TentMediaVerify.verify(fetch.bind(window),album.id,album.photos.map(photo=>photo.id));
-  statusText.textContent = "公开核验通过：" + result.verified + " 张照片";
+  const mode=TentMediaVerify.verificationMode(window.location.hostname);
+  const label=mode==="protected-preview"?"预览发布核验":"匿名公开核验";
+  statusText.textContent = "正在进行"+label+"：相册及全部照片…";
+  const result = await TentMediaVerify.verify(fetch.bind(window),album.id,album.photos.map(photo=>photo.id),mode);
+  statusText.textContent = label+"通过：" + result.verified + " 张照片";
   return result;
 }
 async function change(body,form,album) {
