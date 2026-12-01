@@ -3,6 +3,7 @@
 > 状态：**范围冻结，候选验收，暂不允许正式上线**。
 > 适用分支：`feat/my-grass-cuv-shen-bible-v1`；不修改生产 `main`。
 > 验收页面：`/pasture-preview/my-grass-phase1-acceptance.html`。
+> 真实设备音频专项页面：`/pasture-preview/my-grass-audio-device-acceptance.html`（录音仅本机保存；需本人同意麦克风权限并实际试听）。
 > 此文档是准入与实测清单，**不是已经通过的真实浏览器验收证明**。
 
 ## 1. 不可变更的交付范围
