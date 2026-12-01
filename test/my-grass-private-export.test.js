@@ -48,6 +48,7 @@ test('actual My Grass UI exports stable completed reading only and labels limita
  assert.match(ui,/C\.buildTextArchive\(\{scope,draft,entries,micros,lightGraph,exportedAt:iso\(\)\}\)/);
  assert.match(ui,/\['arming','recording','paused','finalizing'\]\.includes\(journeyPhase\)/);
  assert.match(ui,/原声音频仍须单独导出/);
- assert.match(ui,/第一阶段私人古卷 · 目前仅本机保存，尚未提供跨设备云端备份 · 原声请另行导出/);
+ assert.match(ui,/仅存本机 · 请备份/);
+ assert.match(ui,/尚未提供跨设备云端备份/);
  assert.doesNotMatch(ui,/fetch\s*\(\s*['"]\/api\/my-grass/);
 });
