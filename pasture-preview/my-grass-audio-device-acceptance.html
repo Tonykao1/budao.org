@@ -199,11 +199,15 @@ async function finished(){
  try{
   const checksum=await sha(blob);
   setOriginal(blob);
-  tests.recording='pass';
+  tests.recording='pass';tests.reopen='untested';
+  for(const kind of ['dspDenoise','dspEq','dspComp','dspReverb'])tests[kind]='untested';
+  renderURLs.forEach(url=>URL.revokeObjectURL(url));renderURLs=[];$('dspGrid').replaceChildren();
   tests.speaker='untested';$('speakerJudgement').value='untested';
   display('captureStatus','本机实际录音成功。录制时长 '+(elapsed/1000).toFixed(1)+' 秒 · '+blob.size+' 字节 · '+blob.type+
    ' · 最高RMS '+peak.toFixed(3)+(peak<.005?'（几乎静音；如测试出声朗读，请检查输入设备）':''),'pass');
-  await dbWrite({id:KEY,blob,sha256:checksum,bytes:blob.size,createdAt:new Date().toISOString()});
+  await dbWrite({id:KEY,blob,sha256:checksum,bytes:blob.size,
+   recordedWithMediaRecorder:true,captureDurationMs:elapsed,peakRms:peak,
+   createdAt:new Date().toISOString()});
   const recovered=await dbRead(),same=!!recovered&&recovered.sha256===checksum&&
    recovered.blob.size===blob.size&&await sha(recovered.blob)===checksum;
   tests.storage=same?'pass':'fail';tests.master=same?'pass':'fail';
@@ -221,6 +225,9 @@ async function restore(){
   const intact=await sha(saved.blob)===saved.sha256&&saved.blob.size===saved.bytes;
   if(!intact)throw Error('重新打开后音频字节不匹配');
   setOriginal(saved.blob);tests.reopen='pass';tests.storage='pass';tests.master='pass';
+  // The audio is a previously captured real microphone result (not a fixture);
+  // the user must still listen again after a refresh.
+  tests.recording=saved.recordedWithMediaRecorder===true&&saved.captureDurationMs>=1500?'pass':'untested';
   display('storageStatus','已从本机 IndexedDB 找回测试音频，格式 '+saved.blob.type+
    ' · '+saved.bytes+' 字节；SHA-256 与原记录一致（请点击原声回放实际试听）。','pass');
  }catch(e){tests.reopen='fail';display('storageStatus','本机恢复失败：'+errorText(e),'fail')}
