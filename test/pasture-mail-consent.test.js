@@ -46,3 +46,22 @@ test('database failure cannot report consent saved',async()=>{
 test('outdated consent never counts as current opt-in',async()=>{
  const {handler}=fixture({db:()=>async()=>[{subscribed:true,consentVersion:'old'}]}),r=res();await handler(get,r);assert.equal(r.body.subscribed,false);
 });
+
+test('language choice is independently saved for the current resident only',async()=>{
+ const {handler,calls}=fixture(),r=res();
+ await handler({...post,body:{action:'setLanguage',locale:'ja'}},r);
+ assert.equal(r.code,200);assert.equal(r.body.locale,'ja');
+ assert.equal(calls.length,1);assert.match(calls[0].sql,/INSERT INTO pasture_mail_locale_preferences/);
+ assert.doesNotMatch(calls[0].sql,/pasture_mail_consent_events|pasture_letter_outbox/);
+ assert.deepEqual(calls[0].params,[user.id,'ja']);
+});
+test('language is whitelisted and cannot be used to modify another resident',async()=>{
+ for(const body of [{action:'setLanguage',locale:'fr'},{action:'setLanguage',locale:'en',userId:'forged'}]){
+  const {handler,calls}=fixture(),r=res();await handler({...post,body},r);
+  assert.equal(r.code,400);assert.equal(calls.length,0);
+ }
+});
+test('withdrawal cancels only unclaimed welcome jobs in the same statement',async()=>{
+ const {handler,calls}=fixture(),r=res();await handler({...post,body:{...post.body,subscribed:false}},r);
+ assert.equal(r.code,200);assert.match(calls[0].sql,/UPDATE pasture_letter_outbox o SET state='CANCELLED'/);assert.match(calls[0].sql,/o.claimed_at IS NULL/);
+});

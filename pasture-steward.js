@@ -1,7 +1,7 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id),api='/api/pasture-auth?steward=1';
 let page=1,selected=null,epoch=0,timer,loadEpoch=0;
-const viewPages={subscriber:1,audit:1},viewEpoch={subscriber:0,audit:0};
+const viewPages={subscriber:1,audit:1,letter:1},viewEpoch={subscriber:0,audit:0,letter:0};
 function el(tag,value){const node=document.createElement(tag);node.textContent=value;return node}
 function clearSecret(){epoch++;clearTimeout(timer);$('email').textContent='';$('revealNotice').textContent='';$('revealForm').reset();selected=null}
 $('reveal').addEventListener('close',clearSecret);
@@ -9,7 +9,7 @@ $('closeReveal').addEventListener('click',()=>$('reveal').close());
 document.addEventListener('visibilitychange',()=>{if(document.hidden){$('reveal').close();clearSecret()}});
 window.addEventListener('pagehide',()=>{loadEpoch++;clearSecret();clearViews();$('dashboard').hidden=true;$('residents').replaceChildren();$('stats').replaceChildren()});
 window.addEventListener('pageshow',e=>{if(e.persisted)load()});
-function clearViews(){for(const k of ['subscriber','audit']){viewEpoch[k]++;$(k+'Section').hidden=true;$(k+'List').replaceChildren();$(k+'Pager').hidden=true;viewPages[k]=1;}}
+function clearViews(){$('letterStatus').textContent='';for(const k of ['subscriber','audit','letter']){viewEpoch[k]++;$(k+'Section').hidden=true;$(k+'List').replaceChildren();$(k+'Pager').hidden=true;viewPages[k]=1;}}
 async function load(){
  const stamp=++loadEpoch;clearViews();$('dashboard').hidden=true;$('residents').replaceChildren();$('stats').replaceChildren();$('subscriptionStatus').textContent='尚未开放订阅统计。';
  try{
@@ -30,7 +30,7 @@ async function load(){
   }
   $('page').textContent='第 '+page+' 页';$('prev').disabled=page===1;$('next').disabled=page*d.pageSize>=d.stats.total;
   $('subscriptionStatus').textContent=d.subscriptions?.unavailable?'订阅统计暂不可用。':d.subscriptions?'已自愿订阅：'+d.subscriptions.subscribed+' 人':'尚未开放订阅统计。';
-  $('subscriberSection').hidden=false;$('auditSection').hidden=false;$('dashboard').hidden=false;
+  $('subscriberSection').hidden=false;$('auditSection').hidden=false;$('letterSection').hidden=false;$('dashboard').hidden=false;
  }catch(_){if(stamp===loadEpoch)$('notice').textContent='牧场管家暂未启用或服务不可用。';}
 }
 $('prev').addEventListener('click',()=>{if(page>1){page--;load()}});
@@ -54,23 +54,29 @@ async function loadView(k){
  const stamp=++viewEpoch[k], current=viewPages[k],list=$(k+'List'),pager=$(k+'Pager');
  list.replaceChildren();pager.hidden=true;list.append(el('p','正在读取……'));
  try{
-  const r=await fetch(api+'&view='+(k==='subscriber'?'subscribers':'audit')+'&page='+current,{credentials:'same-origin',cache:'no-store'}),d=await r.json();
+  const r=await fetch(api+'&view='+({subscriber:'subscribers',audit:'audit',letter:'letters'}[k])+'&page='+current,{credentials:'same-origin',cache:'no-store'}),d=await r.json();
   if(stamp!==viewEpoch[k])return;
   if(!r.ok||!d.ok)throw Error('unavailable');
-  const rows=k==='subscriber'?d.subscribers:d.events;
+  const rows=k==='subscriber'?d.subscribers:k==='letter'?d.letters:d.events;
+  if(k==='letter'){$('letterStatus').textContent=(d.deliveryEnabled?'发送已开启':'真实发送关闭')+' · 待发 '+d.summary.queued+' · 已接受 '+d.summary.accepted+' · 收件服务器确认 '+d.summary.delivered+' · 异常 '+(d.summary.failed+d.summary.uncertain); }
   list.replaceChildren();
   if(!rows.length)list.append(el('p','暂无记录。'));
   for(const row of rows){
    const item=el('article',''),date=new Date(k==='subscriber'?row.subscribedAt:row.createdAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'});
    if(k==='subscriber')item.append(el('strong',row.emailMasked),el('p','授权时间：'+date));
+   else if(k==='letter'){
+    const status={QUEUED:'待发',CLAIMED:'处理中',SENT:'服务商已接受',UNCERTAIN:'状态不确定',CANCELLED:'取消'}[row.state]||'未知';
+    const delivery={delivered:'收件服务器确认',bounced:'退信',failed:'失败',complained:'投诉',suppressed:'拦截',canceled:'取消',delivery_delayed:'延迟'}[row.providerEvent]||'未确认';
+    item.append(el('strong',row.emailMasked),el('p',status+' · '+delivery+' · '+(row.locale||'待确定语言')),el('p','预约：'+date),el('p','提交：'+(row.sentAt?new Date(row.sentAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'}):'—')));
+   }
    else item.append(el('strong',row.purpose==='account_support'?'账户服务':'账户安全核查'),el('p','时间：'+date),el('p','操作员：'+row.operatorId),el('p','居民标识：'+row.residentId),el('p','操作：查阅邮箱'));
    list.append(item);
   }
   $(k+'Page').textContent='第 '+current+' 页';$(k+'Prev').disabled=current<=1;$(k+'Next').disabled=!d.hasNext;pager.hidden=false;
  }catch(_){if(stamp===viewEpoch[k]){list.replaceChildren(el('p','暂不可用，未读取任何记录。'));}}
 }
-for(const k of ['subscriber','audit']){
- $(k==='subscriber'?'loadSubscribers':'loadAudit').onclick=()=>{viewPages[k]=1;loadView(k)};
+for(const k of ['subscriber','audit','letter']){
+ $(({subscriber:'loadSubscribers',audit:'loadAudit',letter:'loadLetters'}[k])).onclick=()=>{viewPages[k]=1;loadView(k)};
  $(k+'Prev').onclick=()=>{if(viewPages[k]>1){viewPages[k]--;loadView(k)}};
  $(k+'Next').onclick=()=>{viewPages[k]++;loadView(k)};
 }

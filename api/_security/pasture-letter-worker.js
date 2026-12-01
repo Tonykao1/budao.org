@@ -12,7 +12,7 @@ async function processOne(q,id,{env=process.env,deliver}={}){
  try{row=await store.eligible(q,id)}catch(_){return {state:'CLAIMED'};}
  if(!row){await store.finish(q,id,'CANCELLED');return {state:'CANCELLED'};}
  let email,letter;
- try{email=decrypt(row,env);letter=renderWelcome(claim.token)}catch(_){await store.finish(q,id,'CANCELLED');return {state:'CANCELLED'};}
+ try{email=decrypt(row,env);letter=renderWelcome(claim.token,claim.locale||'zh-Hans')}catch(_){await store.finish(q,id,'CANCELLED');return {state:'CANCELLED'};}
  // An external provider cannot share the DB transaction. Recheck as close to
  // handoff as possible; a withdrawal after handoff cannot retract a sent email.
  // Adapter must use stable idempotency key; never auto-retry uncertainty.
