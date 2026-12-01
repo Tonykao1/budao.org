@@ -16,6 +16,10 @@ test('encrypted backup loads before My Grass and has a functional export/restore
  assert.match(main,/async function secureRestoreBackup\(file\)/);
  assert.match(main,/case 'backup-secure':await secureExportBackup\(\)/);
  assert.match(main,/case 'restore-secure':selectSecureRestore\(\)/);
+ assert.match(main,/type="password" data-passphrase/);
+ assert.match(main,/requestBackupPassphrase\('create'\)/);
+ assert.match(main,/requestBackupPassphrase\('restore'\)/);
+ assert.doesNotMatch(main,/window\.prompt\(/);
  assert.doesNotThrow(()=>new Function(main));
 });
 test('backup refuses unfinished recording, unavailable original audio or changed owner',()=>{
