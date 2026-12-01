@@ -50,6 +50,38 @@ async function ensureSchema(sql){
   })().catch(e=>{ready=null;throw e});
   return ready;
 }
+// The existing daily email and its durable snapshot must never contain raw recipient addresses.
+function maskedRecipient(value){
+  const mask=String(value||"");
+  return /^[^@\s<>*]{1,2}\*{3}@[a-z0-9.-]+\.[a-z0-9-]+$/i.test(mask)&&mask.length<=254?mask:"（地址已隐藏）";
+}
+async function collectWelcome(sql,start,end){
+  const tables=await sql`SELECT to_regclass('public.pasture_letter_outbox') IS NOT NULL AS ready`;
+  if(!tables[0]?.ready)return {name:"welcome",state:"not_connected",data:null};
+  return source("welcome",async()=>{
+    const rows=await sql`WITH letters AS (
+      SELECT o.state,o.created_at,o.sent_at,u.email_masked
+      FROM pasture_letter_outbox o JOIN pasture_users u ON u.id=o.user_id
+      WHERE o.letter_key='welcome-v1'
+    ), stats AS (
+      SELECT COUNT(*) FILTER(WHERE sent_at>=${start}::timestamptz AND sent_at<${end}::timestamptz AND state='SENT') AS accepted,
+        COUNT(*) FILTER(WHERE state='SENT') AS total_accepted,
+        COUNT(*) FILTER(WHERE state='QUEUED') AS queued,
+        COUNT(*) FILTER(WHERE state='CLAIMED') AS claimed,
+        COUNT(*) FILTER(WHERE state='UNCERTAIN') AS uncertain,
+        COUNT(*) FILTER(WHERE state='CANCELLED') AS cancelled
+      FROM letters
+    ), detail AS (
+      SELECT email_masked,sent_at FROM letters
+      WHERE state='SENT' AND sent_at>=${start}::timestamptz AND sent_at<${end}::timestamptz
+      ORDER BY sent_at DESC,email_masked LIMIT 100
+    ) SELECT stats.*,COALESCE((SELECT jsonb_agg(jsonb_build_object('masked',email_masked,'sentAt',sent_at) ORDER BY sent_at DESC,email_masked) FROM detail),'[]'::jsonb) AS recipients FROM stats`;
+    const r=rows[0]||{};
+    return {accepted:num(r.accepted),totalAccepted:num(r.total_accepted),queued:num(r.queued),
+      claimed:num(r.claimed),uncertain:num(r.uncertain),cancelled:num(r.cancelled),
+      recipients:(Array.isArray(r.recipients)?r.recipients:[]).slice(0,100).map(x=>({masked:maskedRecipient(x.masked),sentAt:x.sentAt}))};
+  });
+}
 async function collectDb(sql,start,end,cfg={}){
   return Promise.all([
     source("prayer",async()=>{
@@ -117,6 +149,7 @@ async function collectDb(sql,start,end,cfg={}){
       }
       return {users:num(users[0]?.n),sheep:num(sheep[0]?.n),cards};
     }),
+    collectWelcome(sql,start,end).catch(()=>({name:"welcome",state:"unavailable",data:null})),
     source("stewardship",async()=>{
       const list=await sql`SELECT event_type,COUNT(*) AS n FROM stewardship_audit_events
         WHERE created_at>=${start}::timestamptz AND created_at<${end}::timestamptz
@@ -231,6 +264,20 @@ function formatDigest(data){
   if(pasture?.state==="ok")lines.push("新账户 "+pasture.data.users+" 位、新羊 "+pasture.data.sheep+
     " 只、步道卡激活 "+(pasture.data.cards===null?"尚未接入":pasture.data.cards+" 次"));
   else lines.push(sourceMessage(pasture));
+
+  const welcome=s.welcome;
+  lines.push("","【欢迎信01 · 下一程，见。】");
+  if(welcome?.state==="ok"){
+    const w=welcome.data;
+    lines.push("本期服务商已接受 "+w.accepted+" 封，累计接受 "+w.totalAccepted+" 封（不等于确认送达）。",
+      "当前队列：待发送 "+w.queued+" 封、处理中 "+w.claimed+" 封、投递不确定 "+w.uncertain+" 封、已取消 "+w.cancelled+" 封。",
+      "本期已接受的收件地址（脱敏）：");
+    for(const recipient of w.recipients)lines.push("· "+maskedRecipient(recipient.masked)+" · "+localDate(recipient.sentAt));
+    if(!w.recipients.length)lines.push("· 无已记录的接受记录");
+    if(w.accepted>w.recipients.length)lines.push("· 另有 "+(w.accepted-w.recipients.length)+" 封未逐一列出");
+    lines.push("实际送达、退信与投诉尚未接入；完整地址仅通过牧场管家的授权单条查阅功能查看。");
+  }else lines.push(welcome?.state==="not_connected"?"投递台账尚未接入，不能确认发送数量。":sourceMessage(welcome));
+  lines.push("牧场管家：https://www.budao.org/pasture-steward.html");
 
   lines.push("","【同行活动与邀请函】");
   const routes=s.routes,inv=s.invitations;
@@ -372,4 +419,4 @@ async function handler(req,res){
 }
 module.exports=handler;
 module.exports._test={utcWindow,inWindow,countIn,clean,formatDigest,collectDb,collectGithub,
-  collectAll,runDaily,sendEmail,settings};
+  collectAll,collectWelcome,maskedRecipient,runDaily,sendEmail,settings};

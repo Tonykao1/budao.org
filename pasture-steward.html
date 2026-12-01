@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>牧场管家 · BUDAO</title><link rel="stylesheet" href="/pasture-steward.css"></head>
+<body><main><nav><a href="/tent.html">← 返回帐篷</a></nav>
+<header><p>BUDAO · PASTURE STEWARDSHIP</p><h1>牧场管家</h1><p>认识、关怀与保护每一位同路者。</p></header>
+<p id="notice" role="status">正在核实管家权限……</p><section id="dashboard" hidden>
+<h2>牧场成长</h2><dl id="stats"></dl>
+<h2>居民档案</h2><p>邮箱默认脱敏；注册并不代表同意接收事工邮件。仅可为账户服务或安全核查逐条申请查看完整邮箱。</p>
+<div id="residents"></div><nav class="pager"><button id="prev" type="button">上一页</button><span id="page"></span><button id="next" type="button">下一页</button></nav>
+</section><section id="subscriberSection" hidden><h2>邮件通讯录</h2><p id="subscriptionStatus" role="status">尚未开放订阅统计。</p><p>仅统计自愿订阅且账号正常的居民。暂不支持群发或批量导出。</p><button type="button" id="loadSubscribers">查阅脱敏订阅名单</button><div id="subscriberList"></div><nav class="pager" id="subscriberPager" hidden><button id="subscriberPrev" type="button">上一页</button><span id="subscriberPage"></span><button id="subscriberNext" type="button">下一页</button></nav></section>
+<section id="auditSection" hidden><h2>安全与审计</h2><p>完整邮箱查阅记录仅显示时间、操作员、居民标识及用途；不记录明文邮箱。</p><button type="button" id="loadAudit">查阅操作记录</button><div id="auditList"></div><nav class="pager" id="auditPager" hidden><button id="auditPrev" type="button">上一页</button><span id="auditPage"></span><button id="auditNext" type="button">下一页</button></nav></section>
+<dialog id="reveal"><form id="revealForm"><h2>安全查阅邮箱</h2><p>此操作会留下审计记录。请再次验证帐篷密码。</p>
+<label>查阅用途<select name="purpose" required><option value="account_support">账户服务</option><option value="account_security">账户安全核查</option></select></label>
+<label>管理员密码<input name="password" type="password" required maxlength="256" autocomplete="current-password"></label>
+<button type="submit">确认查看</button><button type="button" id="closeReveal">关闭</button><p id="revealNotice" role="status"></p><output id="email"></output></form></dialog>
+</main><script src="/pasture-steward.js" defer></script></body></html>

@@ -151,3 +151,36 @@ test("dedicated daily report uses existing dispatcher, protected cron, no extra 
   assert.match(handler,/VERCEL_ENV/);
   assert.doesNotMatch(handler,/decryptPrayerPayload/);
 });
+
+test("welcome 01 report distinguishes accepted from delivered and never exposes raw recipients",()=>{
+  const snapshot=fixture();
+  snapshot.sources.welcome={state:"ok",data:{accepted:2,totalAccepted:3,queued:1,claimed:0,uncertain:1,cancelled:0,
+    recipients:[{masked:"ab***@example.org",sentAt:"2026-11-09T01:00:00Z"},{masked:"private-user@example.org",sentAt:"2026-11-09T02:00:00Z"}]}};
+  const text=formatDigest(snapshot);
+  assert.match(text,/欢迎信01 · 下一程，见。/);
+  assert.match(text,/本期服务商已接受 2 封，累计接受 3 封（不等于确认送达）/);
+  assert.match(text,/ab\*\*\*@example.org/);
+  assert.match(text,/投递不确定 1 封/);
+  assert.doesNotMatch(text,/private-user@example.org/);
+});
+test("welcome report missing migration is unavailable, not a zero-send claim",async()=>{
+  const result=await daily._test.collectWelcome(async()=>[{ready:false}],"2026-11-09T00:00:00Z","2026-11-10T00:00:00Z");
+  assert.equal(result.state,"not_connected");
+  const snapshot=fixture();snapshot.sources.welcome=result;
+  assert.match(formatDigest(snapshot),/投递台账尚未接入，不能确认发送数量/);
+});
+test("welcome collector projects only masked addresses and bounds snapshot size",async()=>{
+  let n=0;
+  const sql=async(strings,...args)=>{
+    if(++n===1)return [{ready:true}];
+    const q=strings.join("?");
+    assert.match(q,/u\.email_masked/);assert.doesNotMatch(q,/email_ciphertext|email_nonce|email_tag|email_hash/);
+    assert.match(q,/LIMIT 100/);
+    return [{accepted:"2",total_accepted:"2",queued:"0",claimed:"0",uncertain:"0",cancelled:"0",
+      recipients:[{masked:"ab***@example.org",sentAt:"2026-11-09T01:00:00Z"},{masked:"private-user@example.org",sentAt:"2026-11-09T02:00:00Z"}]}];
+  };
+  const result=await daily._test.collectWelcome(sql,"2026-11-09T00:00:00Z","2026-11-10T00:00:00Z");
+  assert.equal(result.state,"ok");assert.equal(result.data.accepted,2);
+  assert.equal(result.data.recipients[1].masked,"（地址已隐藏）");
+  assert.doesNotMatch(JSON.stringify(result),/private-user@example.org/);
+});
