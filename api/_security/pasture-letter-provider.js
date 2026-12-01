@@ -12,7 +12,7 @@ function createProvider(env=process.env,transport=fetch){
   async deliver({to,subject,text,idempotencyKey}){
    const {key,from}=config(env);
    if(!domain.validEmail(to)||typeof text!=='string'||typeof subject!=='string'||!/^pasture-welcome\/[0-9a-f-]{36}$/.test(idempotencyKey))throw Error('invalid_delivery');
-   const r=await transport('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':idempotencyKey},body:JSON.stringify({from,to:[to],subject,text}),signal:AbortSignal.timeout(15000)});
+   const r=await transport('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':idempotencyKey},body:JSON.stringify({from,to:[to],subject,text}),signal:AbortSignal.timeout(3000)});
    if(!r.ok)throw Error('provider_unconfirmed');
    const data=await r.json();
    if(!validId(data?.id))throw Error('provider_unconfirmed');
@@ -21,7 +21,7 @@ function createProvider(env=process.env,transport=fetch){
   async status(id){
    const {key}=config(env);
    if(!validId(id))throw Error('invalid_provider_id');
-   const r=await transport('https://api.resend.com/emails/'+encodeURIComponent(id),{headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(10000)});
+   const r=await transport('https://api.resend.com/emails/'+encodeURIComponent(id),{headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(3000)});
    if(!r.ok)throw Error('provider_status_unavailable');
    const data=await r.json(),event=data?.last_event;
    if(data?.id!==id||!states.has(event))throw Error('provider_status_unavailable');
