@@ -49,6 +49,7 @@
   if(!key||key.algorithm?.name!=='AES-GCM'||key.extractable)throw Error('需要已解锁的设备端加密密钥');
   const status=await transport.status();
   if(!status?.vault)throw Error('同步空间尚未初始化');
+  await Cloud.verifyVaultKey({owner,key,descriptor:status.vault});
   const localRecords=await local.listMetadata();
   const remoteRecords=await allRemote(transport);
   const plan=Cloud.planSync(localRecords,remoteRecords);
