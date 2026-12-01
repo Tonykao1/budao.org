@@ -16,9 +16,17 @@ Date: 2026-12-02. This is a **development milestone**, not a production cloud-sy
 - The remote object-store adapter, server-side signing/authorization, object-storage checksums, and durable IndexedDB journal are **interfaces only** and have not been configured. Tests run against synthetic fake object storage.
 - This does not yet make real cross-device audio storage available to users.
 
+
+## Phase 1.1 implemented: browser adapter and offline object signing
+- `my-grass-cloud-idb-v1.js` now implements an **owner-scoped IndexedDB database** for private local folio copies, transactional optimistic-revision edits, atomic remote staging and acknowledgement, immutable resumable encrypted-audio checkpoint records, and `saveIfAbsent` original-voice recovery. Every operation checks the caller-provided current verified resident identity. No network operations are initiated by this module.
+- An independent synthetic IndexedDB transaction harness tests local CAS abort behavior, owner isolation, write-once audio recovery, logout/fail-closed semantics and two browser instances exchanging ciphertext via the cloud protocol. **Real Safari/Chrome device validation remains required.**
+- `api/_security/my-grass-r2-presign.js` implements offline AWS Signature V4 signing for immutable, content-addressed, owner-scoped R2 paths, GET/HEAD/PUT, bounded short expiration, and a PUT signature that binds Content-Length and SHA-256 checksum headers. It is **not connected to a public or authenticated endpoint**. No R2 account, credentials, bucket, charges, signed links or uploads have been created.
+- **Before enabling:** verify Content-Length and `x-amz-checksum-sha256` browser behavior against real R2, restrict R2 bucket CORS to BUDAO's HTTPS origin and required headers, prove signed URLs cannot be abused, and implement server-side per-user plus *global* quota reservation and audited ciphertext verification. Presigned URLs are bearer credentials until expiration; never log them or put them in analytics.
+- This milestone uses the existing repository's test/build path. A green Preview is a code validation result, not an active cloud-sync service.
+
 ## What is NOT completed
 1. The server does **not** yet have approved private object storage for audio. An encrypted audio upload/resume/download coordinator now exists with synthetic tests, but **real object-store endpoints, authorization, checksums, garbage collection and live cross-device restoration remain unconnected**.
-2. The live My Grass folio is not yet integrated with the new `my-grass-cloud-sync-v1.js` coordinator or an atomic IndexedDB adapter. The production pasture remains locked as before.
+2. The standalone transactional IndexedDB adapter now exists and is tested with simulated browsers, but the live My Grass folio is **not yet integrated** with it or the new `my-grass-cloud-sync-v1.js` coordinator. The production pasture remains locked as before.
 3. No automatic scheduled synchronization, offline background queue or account-based encryption-key recovery is active.
 4. No new data was stored or migrated in production Neon, and no real resident voice or devotional content was uploaded.
 5. No free-plan / zero-billing guarantee can exist without defining account-wide storage caps, hard stop on budget exhaustion and confirmed provider terms.
@@ -36,7 +44,7 @@ Default is disabled, including on Vercel Preview. None of these environment flag
 - Approved compliant encrypted object-store provider, storage location, and zero-bill quota enforcement.
 - Signed authenticated **per-chunk** PUT/GET, short TTL, narrow object scope and checksum verification; resumable, idempotent upload with upload state stored in browser and rollback.
 - Browser-side audio manifest atomically linked to recorded verses and original byte-for-byte integrity proof; never transcode the saved master.
-- Live My Grass IndexedDB adapter with transactional conflict handling and data migration tests.
+- Connect the transactional IndexedDB adapter to the real folio, resolve legacy audio ID versus cloud UUID mapping, verify offline migration, account switches and conflict recovery using test content.
 - Formal cross-device tests on Mac Safari/Chrome, iOS Safari and Android Chrome (synthetic audio only).
 - Before promoting: independently review PR, run all legacy tests and security checks, confirm existing pasture/flock/hymns/tent/media and account flows, and preserve rollback path.
 - Subscription is only a possible later feature; it requires independent privacy/communications authorization and legal assessment of any paid operation.
