@@ -48,7 +48,7 @@ test('wrong passphrase cannot decrypt, and foreign account cannot restore',async
 });
 test('tampered ciphertext, nonce or KDF parameters are rejected before use',async()=>{
  const envelope=await seal(sample());
- const corrupted={...envelope,ciphertext:'A'+envelope.ciphertext.slice(1)};
+ const corrupted={...envelope,ciphertext:(envelope.ciphertext[0]==='A'?'B':'A')+envelope.ciphertext.slice(1)};
  await assert.rejects(open({envelope:corrupted,passphrase,expectedScope:scope}),/口令错误|损坏/);
  const tamperedKdf={...envelope,kdf:{...envelope.kdf,iterations:1}};
  await assert.rejects(open({envelope:tamperedKdf,passphrase,expectedScope:scope}),/参数无效/);
