@@ -1711,6 +1711,46 @@ async function startOrStopRecording(){
    link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();
    window.setTimeout(()=>URL.revokeObjectURL(url),10000);
   }
+
+  function requestBackupPassphrase(mode){
+   return new Promise(resolve=>{
+    const dialog=document.createElement('dialog');
+    if(typeof dialog.showModal!=='function'){tell('浏览器不支持安全口令输入框；请改用新版浏览器。');resolve(null);return}
+    dialog.className='gs-backup-dialog';
+    dialog.setAttribute('aria-label',mode==='create'?'设置加密备份口令':'输入备份恢复口令');
+    const creating=mode==='create';
+    dialog.innerHTML='<form method="dialog" novalidate>'+
+     '<h3>'+(creating?'设置加密备份口令':'恢复备份')+'</h3>'+
+     '<p>口令遗失后无法恢复原声，请妥善保管。</p>'+
+     '<label>加密口令<input type="password" data-passphrase autofocus minlength="12" maxlength="1024" autocomplete="off" required></label>'+
+     (creating?'<label>再次输入<input type="password" data-passphrase-repeat minlength="12" maxlength="1024" autocomplete="off" required></label>':'')+
+     '<div role="alert" class="gs-backup-error"></div>'+
+     '<div class="gs-backup-dialog-actions"><button type="submit" value="cancel">取消</button><button type="submit" value="confirm">'+(creating?'生成加密备份':'验证并恢复')+'</button></div>'+
+     '</form>';
+    let settled=false;
+    const done=v=>{
+     if(settled)return;settled=true;
+     for(const input of dialog.querySelectorAll('input[type=password]'))input.value='';
+     try{dialog.close()}catch(_){}
+     dialog.remove();resolve(v);
+    };
+    dialog.addEventListener('cancel',e=>{e.preventDefault();done(null)});
+    dialog.querySelector('form').addEventListener('submit',e=>{
+     e.preventDefault();
+     if(e.submitter?.value==='cancel'){done(null);return}
+     const first=dialog.querySelector('[data-passphrase]').value;
+     if(first.length<12||first.length>1024){dialog.querySelector('.gs-backup-error').textContent='口令须为12至1024字符';return}
+     if(creating&&dialog.querySelector('[data-passphrase-repeat]').value!==first){
+      dialog.querySelector('.gs-backup-error').textContent='两次口令不一致';return
+     }
+     done(first);
+    });
+    document.body.appendChild(dialog);
+    try{dialog.showModal();dialog.querySelector('[data-passphrase]').focus()}
+    catch(_){done(null);tell('暂无法安全输入备份口令。')}
+   });
+  }
+
   async function secureExportBackup(){
    const Backup=window.BudaoGrassPrivateBackup;
    if(!Backup){tell('安全备份组件未载入；没有导出私人数据。');return}
@@ -1718,11 +1758,8 @@ async function startOrStopRecording(){
    if(audioPending||['arming','recording','paused','finalizing'].includes(journeyPhase)){
     tell('请先结束本次录音，再备份完整古卷。');return;
    }
-   const first=window.prompt('设置加密备份口令（至少12字符）。口令遗失后将无法恢复，请自行妥善保管。');
+   const first=await requestBackupPassphrase('create');
    if(first===null)return;
-   const second=window.prompt('请再次输入相同的备份口令');
-   if(second===null)return;
-   if(first!==second||first.length<12){tell('两次备份口令不一致或长度不足12字符。');return}
    const originalScope=scope;
    backupBusy=true;render();tell('正在核验私人原声并生成加密备份…');
    try{
@@ -1754,7 +1791,7 @@ async function startOrStopRecording(){
    if(backupBusy||!file||!residentAccess()||scope!==residentScope())return;
    if(!backupIsEmpty()){tell('当前古卷已有内容，拒绝覆盖恢复。');return}
    if(file.size>100*1024*1024){tell('备份文件过大，拒绝读取。');return}
-   const passphrase=window.prompt('输入备份文件口令；内容仅在此浏览器内解密');
+   const passphrase=await requestBackupPassphrase('restore');
    if(passphrase===null)return;
    const owner=scope;
    backupBusy=true;render();tell('正在本机验证加密备份…');
