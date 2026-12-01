@@ -10,7 +10,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:check": "drizzle-kit check",
     "test:release-integrity": "node --test test/campfire-page.test.js test/campfire-release-integrity.test.js",
-    "test:pasture-steward": "node --test test/pasture-steward.test.js test/pasture-mail-consent.test.js test/pasture-letter.test.js"
+    "test:pasture-steward": "node --test test/pasture-steward.test.js test/pasture-mail-consent.test.js test/pasture-letter.test.js test/pasture-release-health.test.js test/pasture-letter-provider.test.js"
   },
   "dependencies": {
     "@neondatabase/serverless": "^0.10.4",

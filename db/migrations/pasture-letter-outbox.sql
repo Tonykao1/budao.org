@@ -14,3 +14,12 @@ CREATE TABLE IF NOT EXISTS public.pasture_letter_outbox (
  UNIQUE(user_id,letter_key)
 );
 CREATE INDEX IF NOT EXISTS pasture_letter_outbox_queue_idx ON public.pasture_letter_outbox(state,created_at);
+
+-- Provider receipt contains no plaintext address. SENT means accepted, not delivered.
+ALTER TABLE public.pasture_letter_outbox ADD COLUMN IF NOT EXISTS provider_id text;
+ALTER TABLE public.pasture_letter_outbox ADD COLUMN IF NOT EXISTS provider_event text;
+ALTER TABLE public.pasture_letter_outbox ADD COLUMN IF NOT EXISTS provider_checked_at timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS pasture_letter_provider_idx ON public.pasture_letter_outbox(provider_id) WHERE provider_id IS NOT NULL;
+CREATE TABLE IF NOT EXISTS public.pasture_letter_daily_budget (
+ day date PRIMARY KEY, attempts integer NOT NULL CHECK(attempts BETWEEN 1 AND 5)
+);

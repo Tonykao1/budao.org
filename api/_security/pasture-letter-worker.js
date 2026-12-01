@@ -1,5 +1,5 @@
 'use strict';
-// Internal delivery state machine only. No API, cron, or real transport is registered.
+// Internal delivery state machine: production batch supplies a real provider only after gates.
 const store=require('./pasture-letter-store');
 const {renderWelcome}=require('./pasture-letter-domain');
 const {decrypt}=require('./pasture-steward')._test;
@@ -21,14 +21,16 @@ async function processOne(q,id,{env=process.env,deliver}={}){
   if(!confirmed){await store.finish(q,id,'CANCELLED');return {state:'CANCELLED'};}
   if(decrypt(confirmed,env)!==email){await store.finish(q,id,'CANCELLED');return {state:'CANCELLED'};}
  }catch(_){return {state:'CLAIMED'};}
+ let receipt;
  try{
   const result=await deliver({to:email,subject:letter.subject,text:letter.text,idempotencyKey:'pasture-welcome/'+id});
-  if(result?.accepted!==true)throw Error('unconfirmed');
+  if(result?.accepted!==true||!require('./pasture-letter-provider').validId(result.providerId))throw Error('unconfirmed');
+  receipt=result.providerId;
  }catch(_){
   try{await store.finish(q,id,'UNCERTAIN')}catch(_){}
   return {state:'UNCERTAIN'};
  }
- try{if(await store.finish(q,id,'SENT'))return {state:'SENT'}}catch(_){}
+ try{if(await store.finishAccepted(q,id,receipt))return {state:'SENT'}}catch(_){}
  return {state:'UNCERTAIN'};
 }
 module.exports={processOne};

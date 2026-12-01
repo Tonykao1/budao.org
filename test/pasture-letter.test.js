@@ -44,12 +44,12 @@ test('withdrawal at either eligibility check cancels without transport',async()=
 });
 test('synthetic successful handoff once with stable key and no token/plaintext in SQL parameters',async()=>{
  const {q,calls}=fixture();let count=0;
- const r=await processOne(q,id,{env,deliver:async payload=>{count++;assert.equal(payload.to,email);assert.equal(payload.idempotencyKey,'pasture-welcome/'+id);return {accepted:true}}});
+ const r=await processOne(q,id,{env,deliver:async payload=>{count++;assert.equal(payload.to,email);assert.equal(payload.idempotencyKey,'pasture-welcome/'+id);return {accepted:true,providerId:'synthetic-receipt-001'}}});
  assert.equal(r.state,'SENT');assert.equal(count,1);assert.ok(!JSON.stringify(calls).includes(email));
 });
 test('ambiguous handoff or failed completion cannot be automatically retried',async()=>{
  for(const finishFailure of [false,true]){
-  const {q}=fixture({finishFailure});const r=await processOne(q,id,{env,deliver:async()=>{if(!finishFailure)throw Error('timeout');return {accepted:true}}});assert.equal(r.state,'UNCERTAIN');
+  const {q}=fixture({finishFailure});const r=await processOne(q,id,{env,deliver:async()=>{if(!finishFailure)throw Error('timeout');return {accepted:true,providerId:'synthetic-receipt-001'}}});assert.equal(r.state,'UNCERTAIN');
  }
 });
 function response(){return {setHeader(){},status(n){this.code=n;return this},json(b){this.body=b;return this}}}
