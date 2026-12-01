@@ -23,3 +23,9 @@
 - Synthetic PostgreSQL transaction: fresh opt-in, queue uniqueness, claim uniqueness, eligibility, token unsubscribe, eligibility removed, re-opt-in, stale link rejected, three consent events and one job. No real recipient or production data used.
 - Release gates: synthetic delivery test and browser end-to-end, migration order, concurrency, email provider free-tier budget and idempotency behavior, review of final welcome copy, consent retention and operator reconciliation. No bulk export or real email delivery authorized by this branch.
 - Tent entry reconciled with the latest main four-path layout; a small steward-only link appears after verified Tony login; server independently validates permission. Mobile browser layout remains to be verified.
+
+## WELCOME-01: permanent editorial charter
+- 欢迎信的唯一核心目的：问候每一位新老居民，引导其首次参与或继续参与步道，把线上相遇延伸为真实同行。
+- 欢迎信不带任何宗教色彩：正文、标题、行动邀请及视觉表达均不使用宗教词汇、符号或宗教性劝导；此约束不因版本迭代而改变。
+- 简短、温暖、有力、鲜明（Sharp），不做平台介绍，不以注册感谢或营销推销为中心。单一行动入口「看看下一程」。长期标志性问候语「下一程，见。」；欢迎信01使用已确认定稿。
+- 内容目标与投递授权分离：不以参与、注册或订阅作为归属条件；尊重自愿同行和随时退订。站内邀请与电子邮件授权分别管理。
