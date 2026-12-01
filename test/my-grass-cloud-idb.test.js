@@ -159,3 +159,45 @@ test('two simulated browsers sync via same encrypted cloud without sharing Index
  assert.deepEqual(conflict.conflicts,[ID]);
  assert.equal((await phone.read(ID)).data.privateNote,'Phone');
 });
+
+test('legacy archive stages all encrypted-ready records in one transaction, retry is idempotent',async()=>{
+ const local=adapter(new MemoryIDB());
+ const a={recordId:ID,kind:'folio',data:{type:'old-entry'}};
+ const b={recordId:AUDIO,kind:'insight',data:{type:'old-note'}};
+ const c={recordId:'cccccccc-dddd-8eee-8fff-111111111111',kind:'folio',data:{type:'old-draft'}};
+ const first=await local.stageLegacyImport({records:[a,b,c]});
+ assert.deepEqual(first,{imported:3,unchanged:0,ready:3});
+ assert.equal((await local.read(ID)).dirty,true);
+ assert.equal((await local.read(ID)).baseRevision,0);
+ const again=await local.stageLegacyImport({records:[a,b,c]});
+ assert.deepEqual(again,{imported:0,unchanged:3,ready:3});
+ assert.equal((await local.read(ID)).localVersion,1);
+});
+test('legacy import aborts entire transaction when one record already differs',async()=>{
+ const local=adapter(new MemoryIDB());
+ const a={recordId:ID,kind:'folio',data:{type:'newer'}};const third='cccccccc-dddd-8eee-8fff-111111111111';
+ await local.edit(a);
+ await assert.rejects(local.stageLegacyImport({records:[
+  {recordId:AUDIO,kind:'folio',data:{note:'must not appear'}},
+  {recordId:ID,kind:'folio',data:{type:'old'}},
+  {recordId:third,kind:'folio',data:{draft:'must not appear'}}
+ ]}),/冲突/);
+ assert.equal(await local.read(AUDIO),null);
+ assert.equal(await local.read(third),null);
+ assert.deepEqual((await local.read(ID)).data,{type:'newer'});
+});
+test('legacy import refuses to overwrite a previously synced cloud item',async()=>{
+ const local=adapter(new MemoryIDB()),extra='cccccccc-dddd-8eee-8fff-111111111111';
+ await local.stageLegacyImport({records:[
+  {recordId:ID,kind:'folio',data:{type:'old'}},
+  {recordId:AUDIO,kind:'folio',data:{type:'other'}},
+  {recordId:extra,kind:'folio',data:{type:'draft'}}
+ ]});
+ assert.equal(await local.markSynced({recordId:ID,expectedLocalVersion:1,revision:1,sha256:'a'.repeat(64)}),true);
+ await assert.rejects(local.stageLegacyImport({records:[
+  {recordId:ID,kind:'folio',data:{type:'old'}},
+  {recordId:AUDIO,kind:'folio',data:{type:'other'}},
+  {recordId:extra,kind:'folio',data:{type:'draft'}}
+ ]}),/冲突/);
+ assert.equal((await local.read(ID)).baseRevision,1);
+});
