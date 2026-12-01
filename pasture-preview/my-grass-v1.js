@@ -437,8 +437,8 @@ function recorderStatusText(){
   function publicationView(){
    if(PHASE1_PRIVATE_ONLY){
     return '<section class="gs-publication-choice gs-future-features" aria-label="公开读经功能建设中">'+
-     '<h4>共读经卷 · 后续阶段</h4>'+
-     '<p>本阶段只保存私人古卷；以下入口保留供审看，但均未开放。</p>'+
+     '<h4>共读经卷</h4>'+
+     
      '<div class="gs-publication-actions">'+
      '<button type="button" data-action="keep-private" '+(!archivedReadingReady()?'disabled':'')+'>仅私人保存</button>'+
      buildingFeatureButton('发表有声读经','公共声音发表尚未开放')+
@@ -465,8 +465,8 @@ function recorderStatusText(){
   function insightPublicationView(){
    if(PHASE1_PRIVATE_ONLY){
     return '<section class="gs-publication-choice gs-future-features" aria-label="匿名领受与同行互认功能建设中">'+
-     '<h4>彼此关怀 · 后续阶段</h4>'+
-     '<p>现在的领受、六维与一粒牧草仍是本人私藏。以下功能暂不开放。</p>'+
+     '<h4>彼此关怀</h4>'+
+     
      '<div class="gs-publication-actions">'+
       buildingFeatureButton('匿名发表领受','公共匿名领受尚未开放')+
       buildingFeatureButton('撤回公开内容','公开发表尚未开放')+
@@ -625,7 +625,7 @@ function stageReading(){
 
   '<div class="gs-voice-scripture">'+escape(draft.scripture.reference||'请选择经文')+'</div>'+
   '<div class="gs-reading-mode"><button type="button" data-action="toggle-reading-mode" '+(hasAudio||rerecordOriginal||['arming','recording','paused','finalizing'].includes(journeyPhase)?'disabled':'')+'>方式：'+(readingMode()==='silent'?'默录（安静阅读）':'出声朗读')+'</button>'+
-  '<small>两种方式都必须完成麦克风录音；默录不要求有声朗读。</small></div>'+
+  '</div>'+
   '<div class="gs-recorder-console gs-voice-tape-deck" data-state="'+state+'">'+
 
     '<div class="gs-recorder-deck">'+
@@ -643,7 +643,7 @@ function stageReading(){
     '</div>'+
   '</div>'+
   '<div class="gs-voice-dsp" aria-label="四合一音频机架">'+
-    '<div class="gs-voice-dsp-heading"><strong>VOICE DSP / 4-IN-1</strong><small>仅试听 · 分享时生成</small></div>'+
+    '<div class="gs-voice-dsp-heading" title="效果仅用于试听；分享时才生成处理后的音频"><strong>VOICE DSP / 4-IN-1</strong></div>'+
     '<div class="gs-voice-dsp-channels">'+
       '<div class="gs-voice-dsp-channel gs-dsp-denoise" data-enabled="'+(denoiseEnabled?'true':'false')+'"><b>DENOISE</b>'+
         '<div class="gs-dsp-knob-wrap" style="--knob-angle:'+(-135+denoiseStrength*2.7)+'deg"><span class="gs-dsp-knob-face" aria-hidden="true"></span>'+
@@ -871,7 +871,7 @@ function stageReading(){
     '<main class="gs-stage">'+(archiveOpen?
       '<div class="gs-grid gs-archive-only"><section class="gs-panel"><h3>个人古卷</h3>'+insertArchiveText()+'</section></div>':
       tab==='reading'?stageReading():tab==='reflection'?stageReflection():stageSharing())+'</main>'+
-    '<footer class="gs-foot"><span>第一阶段私人古卷 · 目前仅本机保存，尚未提供跨设备云端备份 · 原声请另行导出</span>'+
+    '<footer class="gs-foot"><span class="gs-local-only" role="status" title="目前仅本机保存，尚未提供跨设备云端备份；请导出私人档案并单独保存原声。">仅存本机 · 请备份</span>'+
     '<div class="gs-actions">'+
     '<button class="gs-smallbutton" type="button" data-action="download-audio" '+(!draft?.reading?.audioId||!!rerecordOriginal||['arming','recording','paused','finalizing'].includes(journeyPhase)?'disabled':'')+'>保存原声</button>'+
     '<button class="gs-smallbutton" type="button" data-action="export">导出档案</button>'+
