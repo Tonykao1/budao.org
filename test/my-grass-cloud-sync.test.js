@@ -84,3 +84,14 @@ test('HTTP transport only uses same-origin, cookie-bound no-store API and no aut
  assert.equal(calls[2].options.method,'POST');
  assert.throws(()=>Sync.httpTransport({fetchImpl:mockFetch,endpoint:'https://evil.example'}),/同源/);
 });
+test('wrong unlocked vault key is rejected before any attempted push',async()=>{
+ const good=await Cloud.createVault({owner:OWNER,passphrase:SECRET});
+ const bad=await Cloud.createVault({owner:OWNER,passphrase:'different synthetic passphrase 2026'});
+ const local=localAdapter([{recordId:ID,kind:'folio',data:{x:'never upload'},dirty:true,baseRevision:0,localVersion:1}]);
+ const remote=transport(good.descriptor);
+ let commits=0;
+ remote.commit=async()=>{commits++;throw Error('must not be reached')};
+ await assert.rejects(Sync.syncOnce({owner:OWNER,key:bad.key,local,transport:remote}),/密钥错误|身份不一致/);
+ assert.equal(commits,0);
+ assert.equal((await local.read(ID)).dirty,true);
+});
