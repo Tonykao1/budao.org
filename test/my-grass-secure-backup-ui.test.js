@@ -30,6 +30,8 @@ test('backup refuses unfinished recording, unavailable original audio or changed
 });
 test('restore is non-overwriting, first verifies all audio then rolls back partial writes',()=>{
  assert.match(main,/function backupIsEmpty\(\)/);
+ assert.match(main,/String\(microDraft\|\|'\'\)\.trim\(\)/);
+ assert.match(main,/originalEntries!==null&&!Array\.isArray\(storedEntries\)/);
  assert.match(main,/if\(!backupIsEmpty\(\)\)/);
  assert.match(main,/Backup\.open\(\{envelope,passphrase,expectedScope:owner\}\)/);
  assert.match(main,/if\(await getAudio\(audio\.id\)\)throw Error\('本机已存在同一原声，拒绝覆盖'\)/);
