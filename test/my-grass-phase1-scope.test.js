@@ -52,3 +52,15 @@ test('self-contained acceptance page is zero-upload and has 16 manual tests',()=
  assert.ok(script,'the reviewer checklist must contain its local interaction script');
  assert.doesNotThrow(()=>new Function(script),'manual QA page script must be valid JavaScript');
 });
+
+test('release candidate omits grey reviewer guidance, but preserves storage risk and disabled future controls',()=>{
+ assert.doesNotMatch(main,/两种方式都必须完成麦克风录音；默录不要求有声朗读。/);
+ assert.doesNotMatch(main,/本阶段只保存私人古卷；以下入口保留供审看/);
+ assert.doesNotMatch(main,/现在的领受、六维与一粒牧草仍是本人私藏。以下功能暂不开放/);
+ assert.doesNotMatch(main,/第一阶段私人古卷 · 目前仅本机保存/);
+ assert.match(main,/class="gs-local-only" role="status"/);
+ assert.match(main,/仅存本机 · 请备份/);
+ assert.match(main,/尚未提供跨设备云端备份/);
+ assert.match(main,/class="gs-building-feature" disabled aria-disabled="true"/);
+ assert.match(main,/效果仅用于试听；分享时才生成处理后的音频/);
+});
