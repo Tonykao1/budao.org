@@ -42,6 +42,11 @@ function makeHandler(deps={}){
           const events=await q("SELECT id,operator_id AS \"operatorId\",resident_id AS \"residentId\",action,purpose,created_at AS \"createdAt\" FROM pasture_steward_audit ORDER BY created_at DESC,id DESC LIMIT 51 OFFSET $1",[(page-1)*50]);
           return reply(200,{ok:true,events:events.slice(0,50),page,hasNext:events.length>50});
         }
+        if(view==='letters'){
+          const summary=(await q("SELECT count(*)::int AS total,count(*) FILTER(WHERE state='QUEUED')::int AS queued,count(*) FILTER(WHERE state='CLAIMED')::int AS claimed,count(*) FILTER(WHERE state='SENT' AND provider_id IS NOT NULL)::int AS accepted,count(*) FILTER(WHERE state='SENT' AND provider_event='delivered')::int AS delivered,count(*) FILTER(WHERE state='SENT' AND provider_event IN ('bounced','failed','suppressed','canceled','complained'))::int AS failed,count(*) FILTER(WHERE state='UNCERTAIN')::int AS uncertain,count(*) FILTER(WHERE state='CANCELLED')::int AS cancelled FROM pasture_letter_outbox WHERE letter_key='welcome-v1'"))[0];
+          const entries=await q("SELECT u.email_masked AS \"emailMasked\",o.state,o.delivery_locale AS locale,o.created_at AS \"createdAt\",o.sent_at AS \"sentAt\",o.provider_event AS \"providerEvent\",o.provider_checked_at AS \"checkedAt\" FROM pasture_letter_outbox o JOIN pasture_users u ON u.id=o.user_id WHERE o.letter_key='welcome-v1' ORDER BY o.created_at DESC,o.id DESC LIMIT 51 OFFSET $1",[(page-1)*50]);
+          return reply(200,{ok:true,summary,letters:entries.slice(0,50),page,hasNext:entries.length>50,deliveryEnabled:env.PASTURE_LETTER_DELIVERY_ENABLED==='1'&&env.PASTURE_LETTER_FREE_PLAN_CONFIRMED==='1'});
+        }
         if(view==='subscribers'){
           if(env.PASTURE_MAIL_CONSENT_ENABLED!=='1')return reply(503,{ok:false,reason:'consent_disabled'});
           const entries=await q("SELECT u.email_masked AS \"emailMasked\",p.changed_at AS \"subscribedAt\" FROM pasture_mail_preferences p JOIN pasture_users u ON u.id=p.user_id WHERE p.subscribed AND p.consent_version='pasture-letter-v1' AND u.status='ACTIVE' ORDER BY p.changed_at DESC,u.id DESC LIMIT 51 OFFSET $1",[(page-1)*50]);
