@@ -64,6 +64,10 @@ test('refuses incomplete manifest, missing original voice, duplicate audio and w
  await assert.rejects(seal(three),/身份不一致/);
  const four=sample();four.archive.audioManifest.requiredAudioIds.pop();
  await assert.rejects(seal(four),/清单不一致/);
+ const five=sample();five.archive.entries[0].reading.audioId=other+':other:voice';
+ five.archive.audioManifest.requiredAudioIds[0]=other+':other:voice';
+ five.recordings[1].id=other+':other:voice';
+ await assert.rejects(seal(five),/标识不属于当前牧场居民/);
 });
 test('no server transmission or ambient storage access in portable codec',()=>{
  const source=fs.readFileSync(require.resolve('../my-grass-private-backup-v1.js'),'utf8');
