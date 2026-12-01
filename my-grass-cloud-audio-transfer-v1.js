@@ -64,9 +64,14 @@
    checkpoint={version:1,...ids,size:bytes.length,mimeType:type,originalSha256,chunks};
    await journal.save(ids.audioId,checkpoint); // Persist encrypted parts before upload.
   }
-  for(const chunk of checkpoint.chunks){
-   ensure('上传缓存分片编号无效',chunk.audioId===ids.audioId&&
-    chunk.index>=0&&chunk.index<count&&chunk.size>0&&chunk.size<=Cloud.AUDIO_CHUNK_BYTES);
+  for(let index=0;index<count;index++){
+   const chunk=checkpoint.chunks[index];
+   ensure('上传缓存分片编号无效',chunk?.audioId===ids.audioId&&
+    chunk.index===index&&chunk.size>0&&chunk.size<=Cloud.AUDIO_CHUNK_BYTES);
+   const clear=await Cloud.openAudioChunk({key,owner:ids.owner,chunk});
+   const originalPart=bytes.subarray(index*Cloud.AUDIO_CHUNK_BYTES,(index+1)*Cloud.AUDIO_CHUNK_BYTES);
+   ensure('上传断点缓存与本机原声内容不一致',clear.length===originalPart.length&&
+    await digest(clear)===await digest(originalPart));
    // Server must authenticate account, object key, digest and owner-bound lease.
    if(!await remote.hasChunk(ids.audioId,chunk.index,chunk.sha256))
     await remote.putChunk(ids.audioId,chunk.index,chunk);
