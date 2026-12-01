@@ -1792,8 +1792,22 @@ async function startOrStopRecording(){
      throw Error('整理期间古卷或居民身份发生变化，请重试');
     local=DB.makeAdapter({owner,indexedDB:window.indexedDB,ownerIsCurrent});
     const result=await local.stageLegacyImport({records:plan.records});
-    finalNotice='已在本机准备 '+result.ready+' 条私人档案与 '+plan.voiceRefs.length+
-     ' 段原声对应编号。没有上传云端；原声仍保留在旧音频库。';
+    const staged=[];
+    for(const record of plan.records){
+     if(!residentAccess()||scope!==originalScope||ownerIsCurrent()!==owner)
+      throw Error('账号已改变，不能核验私人古卷');
+     const row=await local.read(record.recordId);
+     if(!row||row.kind!==record.kind)throw Error('本机云同步准备记录不完整');
+     staged.push({recordId:row.recordId,kind:row.kind,data:row.data});
+    }
+    const rebuilt=await Bridge.restoreArchive({scope:originalScope,records:staged});
+    if(JSON.stringify(rebuilt.entries)!==JSON.stringify(archive.entries)||
+       JSON.stringify(rebuilt.micros)!==JSON.stringify(archive.micros)||
+       JSON.stringify(rebuilt.currentDraft)!==JSON.stringify(archive.currentDraft)||
+       JSON.stringify(rebuilt.lightGraph)!==JSON.stringify(archive.lightGraph))
+     throw Error('准备后的古卷内容未能完整重建，拒绝标记准备成功');
+    finalNotice='已在本机核验 '+result.ready+' 条私人档案与 '+plan.voiceRefs.length+
+     ' 段原声对应编号，古卷可完整重建。没有上传云端；母本仍保留在本机。';
    }catch(e){finalNotice='本机整理未完成：'+String(e?.message||e)}
    finally{
     try{local?.close()}catch(_){}
