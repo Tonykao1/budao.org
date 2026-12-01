@@ -63,3 +63,10 @@ test('all explicitly referenced DOM controls exist',()=>{
  assert.ok(references.length>15);
  for(const id of references)assert.ok(ids.has(id),'missing HTML control id '+id);
 });
+
+test('DSP renderer works with its two-argument production API (no undefined factory root)',async()=>{
+ const renderer=require('../pasture-preview/my-grass-audio-render-v1.js');
+ const sample=new Blob([new Uint8Array([82,73,70,70,0])],{type:'audio/wav'});
+ await assert.rejects(renderer.render(sample,{}),/此浏览器不支持离线音频处理/);
+ assert.doesNotMatch(read('pasture-preview/my-grass-audio-render-v1.js'),/context=root\)/);
+});
