@@ -125,6 +125,40 @@
     });
    });
   }
+  async function stageLegacyImport({records}={}){
+   if(!Array.isArray(records)||records.length<3||records.length>256)
+    throw Error('准备同步的历史古卷条目数量无效');
+   const unique=new Set(),planned=records.map(row=>{
+    const recordId=validId(row?.recordId),kind=assertKind(row?.kind),data=assertTextData(row?.data);
+    if(unique.has(recordId))throw Error('古卷迁移中存在重复云端编号');
+    unique.add(recordId);
+    // Allow for cloud-record framing overhead before creating any local entry.
+    const framed=JSON.stringify({format:'budao-cloud-record',version:1,kind,data});
+    if(new TextEncoder().encode(framed).length>MAX_TEXT_BYTES)
+     throw Error('单条古卷超过云端加密容量，拒绝部分迁移');
+    return {recordId,kind,data};
+   });
+   return tx(['records'],'readwrite',(tr,set,guard)=>{
+    const store=tr.objectStore('records'),req=store.getAll();
+    req.onsuccess=guard(()=>{
+     const current=new Map(req.result.map(r=>[r.recordId,r]));
+     let imported=0,unchanged=0;
+     for(const row of planned){
+      const prior=current.get(row.recordId);
+      if(!prior){imported++;continue}
+      if(prior.kind!==row.kind||JSON.stringify(prior.data)!==JSON.stringify(row.data)||
+       !prior.dirty||prior.baseRevision!==0)
+       throw Error('旧古卷与已准备或已同步的本机档案存在冲突；没有覆盖任何记录');
+      unchanged++;
+     }
+     for(const row of planned){
+      if(current.has(row.recordId))continue;
+      store.add({...row,dirty:true,baseRevision:0,localVersion:1,sha256:null});
+     }
+     set({imported,unchanged,ready:planned.length});
+    });
+   });
+  }
   async function stageRemote({recordId,kind,data,revision,sha256,expectedLocalVersion}){
    const id=validId(recordId);assertKind(kind);assertTextData(data);assertDigest(sha256);
    if(!Number.isSafeInteger(revision)||revision<1)throw Error('云端古卷版本无效');
@@ -227,7 +261,7 @@
    const p=dbPromise;
    if(p)p.then(db=>db.close(),()=>{});
   }
-  return Object.freeze({owner:account,databaseName:name,listMetadata,read,edit,stageRemote,markSynced,
+  return Object.freeze({owner:account,databaseName:name,listMetadata,read,edit,stageLegacyImport,stageRemote,markSynced,
    audioJournal:journal(),saveIfAbsent,readOriginal,close});
  }
  return Object.freeze({makeAdapter});
