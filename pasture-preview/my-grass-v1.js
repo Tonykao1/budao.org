@@ -61,7 +61,7 @@
   }}
   let scope='',key='',draft,entries=[],micros=[],tab='reading',archiveOpen=false,editingSavedId=null;
   let recorder=null,recordStream=null,recordChunks=[],recordStart=0,recordLimit=null,activeAudioURL=null,activePlayer=null;
-  let backupBusy=false;
+  let backupBusy=false,cloudPrepareBusy=false;
   let audioPending=false,notice='',lightGraph={relations:[],events:[],bridges:[]},focusLight=null,focusRelationId=null;
   // DSP controls are transient audition settings, never archive mutations.
   let denoiseEnabled=false,denoiseStrength=35,denoiseMonitor=null,denoiseRequest=0;
@@ -878,6 +878,7 @@ function stageReading(){
     '<button class="gs-smallbutton" type="button" data-action="export">导出档案</button>'+
     '<button class="gs-smallbutton" type="button" data-action="backup-secure" '+(backupBusy?'disabled':'')+' title="包含本人古卷与全部原声，须自行保管口令与文件">加密备份</button>'+
     '<button class="gs-smallbutton" type="button" data-action="restore-secure" '+(backupBusy?'disabled':'')+' title="仅在本机空白古卷恢复同一账号的加密备份">恢复备份</button>'+
+    '<button class="gs-smallbutton" type="button" data-action="prepare-cloud-local" '+(backupBusy||cloudPrepareBusy?'disabled':'')+' title="只在本机整理加密同步候选档案，不会上传云端">整理云同步档案</button>'+ 
     '<button class="gs-smallbutton" type="button" data-action="'+(archiveOpen?'return-stage':'archive')+'">'+(archiveOpen?'返回':'翻阅档案')+'</button></div>'+
     privateRecoveryPlaceholders()+'</footer>'+
     '<input type="file" id="gsBackupRestoreFile" data-grass-backup-file accept=".json,application/json" hidden aria-label="选择我的牧草加密备份文件">'+
@@ -1759,6 +1760,47 @@ async function startOrStopRecording(){
    });
   }
 
+  // Explicit local-only migration preparation. Never starts networking or cloud upload.
+  // Data is copied into a separate owner-scoped IndexedDB with CAS protection.
+  async function prepareCloudArchiveLocally(){
+   const Bridge=window.BudaoGrassCloudLegacyBridge,DB=window.BudaoGrassCloudIDB;
+   if(!Bridge||!DB){tell('云同步本机准备模块尚未完整载入，未修改私人数据。');return}
+   if(cloudPrepareBusy||backupBusy||!draft||!residentAccess()||scope!==residentScope())return;
+   if(audioPending||['arming','recording','paused','finalizing'].includes(journeyPhase)){
+    tell('请先结束原声录制，再整理云同步档案。');return;
+   }
+   const originalScope=scope,owner=Bridge.ownerFromScope(originalScope);
+   const ownerIsCurrent=()=>{
+    try{const active=residentScope();return active?Bridge.ownerFromScope(active):null}
+    catch(_){return null}
+   };
+   let local=null,finalNotice='';
+   cloudPrepareBusy=true;render();tell('正在检查本人古卷和所有本机原声，不会上传云端…');
+   try{
+    const exportedAt=iso();
+    const snapshot=()=>C.buildTextArchive({scope:originalScope,draft,entries,micros,lightGraph,exportedAt});
+    const archive=snapshot(),plan=await Bridge.buildPlan({scope:originalScope,archive});
+    // No partial staging when a historical master is absent from the local-only store.
+    for(const ref of plan.voiceRefs){
+     if(!residentAccess()||scope!==originalScope||ownerIsCurrent()!==owner)throw Error('账号已改变，停止本机整理');
+     const original=await getAudio(ref.legacyAudioId);
+     if(!original||!original.size||original.size>20*1024*1024)
+      throw Error('古卷引用的某段私人原声在本机缺失或超过容量，拒绝不完整整理');
+    }
+    if(!residentAccess()||scope!==originalScope||ownerIsCurrent()!==owner||
+       JSON.stringify(snapshot())!==JSON.stringify(archive))
+     throw Error('整理期间古卷或居民身份发生变化，请重试');
+    local=DB.makeAdapter({owner,indexedDB:window.indexedDB,ownerIsCurrent});
+    const result=await local.stageLegacyImport({records:plan.records});
+    finalNotice='已在本机准备 '+result.ready+' 条私人档案与 '+plan.voiceRefs.length+
+     ' 段原声对应编号。没有上传云端；原声仍保留在旧音频库。';
+   }catch(e){finalNotice='本机整理未完成：'+String(e?.message||e)}
+   finally{
+    try{local?.close()}catch(_){}
+    cloudPrepareBusy=false;render();tell(finalNotice);
+   }
+  }
+
   async function secureExportBackup(){
    const Backup=window.BudaoGrassPrivateBackup;
    if(!Backup){tell('安全备份组件未载入；没有导出私人数据。');return}
@@ -1882,6 +1924,7 @@ async function startOrStopRecording(){
     case 'export':exportTextArchive();break;
     case 'backup-secure':await secureExportBackup();break;
     case 'restore-secure':selectSecureRestore();break;
+    case 'prepare-cloud-local':await prepareCloudArchiveLocally();break;
     case 'save':saveEntry();break;
     case 'finalize-insight':finalizeInsight();break;
     case 'light-focus':if(draft.insightRecord){focusLight=b.dataset.light;focusRelationId=null;render()}break;
