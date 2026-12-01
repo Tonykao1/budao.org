@@ -30,7 +30,7 @@ async function refreshStatuses(q,{env=process.env,provider}={}){
  for(const row of rows){
   try{
    const event=await transport.status(row.provider_id);
-   await q("UPDATE pasture_letter_outbox SET provider_event=$2,provider_checked_at=now() WHERE id=$1::uuid AND provider_id=$3",[row.id,event,row.provider_id]);
+   await q("UPDATE pasture_letter_outbox SET provider_event=COALESCE($2,provider_event),provider_checked_at=now() WHERE id=$1::uuid AND provider_id=$3",[row.id,event,row.provider_id]);
    checked++;
   }catch(_){unavailable++;}
  }
