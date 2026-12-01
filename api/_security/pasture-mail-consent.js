@@ -40,7 +40,11 @@ function makeHandler(deps={}){
    }
    // State and evidence written atomically, only on actual preference/version changes.
    // Resident ID derives exclusively from the authenticated session.
-   const changed=await q("WITH changed AS (INSERT INTO pasture_mail_preferences(user_id,subscribed,consent_version) VALUES($1::uuid,$2,$3) ON CONFLICT(user_id) DO UPDATE SET subscribed=EXCLUDED.subscribed,consent_version=EXCLUDED.consent_version,changed_at=now() WHERE pasture_mail_preferences.subscribed IS DISTINCT FROM EXCLUDED.subscribed OR pasture_mail_preferences.consent_version IS DISTINCT FROM EXCLUDED.consent_version RETURNING user_id,subscribed,consent_version,changed_at), recorded AS (INSERT INTO pasture_mail_consent_events(user_id,subscribed,consent_version) SELECT user_id,subscribed,consent_version FROM changed RETURNING id) SELECT changed.changed_at AS \"changedAt\" FROM changed CROSS JOIN recorded",[user.id,body.subscribed,VERSION]);
+   const changed=await q("WITH changed AS (INSERT INTO pasture_mail_preferences(user_id,subscribed,consent_version,consent_event_id) VALUES($1::uuid,$2,$3,gen_random_uuid()) ON CONFLICT(user_id) DO UPDATE SET subscribed=EXCLUDED.subscribed,consent_version=EXCLUDED.consent_version,consent_event_id=EXCLUDED.consent_event_id,changed_at=now() WHERE pasture_mail_preferences.subscribed IS DISTINCT FROM EXCLUDED.subscribed OR pasture_mail_preferences.consent_version IS DISTINCT FROM EXCLUDED.consent_version RETURNING user_id,subscribed,consent_version,changed_at,consent_event_id), recorded AS (INSERT INTO pasture_mail_consent_events(id,user_id,subscribed,consent_version,created_at) SELECT consent_event_id,user_id,subscribed,consent_version,changed_at FROM changed RETURNING id) SELECT changed.changed_at AS \"changedAt\", recorded.id AS \"eventId\" FROM changed CROSS JOIN recorded",[user.id,body.subscribed,VERSION]);
+   // Optional queue only after a new explicit consent. No delivery is triggered here.
+   if(body.subscribed&&changed[0]?.eventId&&env.PASTURE_WELCOME_QUEUE_ENABLED==='1'){
+    try{await require('./pasture-letter-store').queueWelcome(q,changed[0].eventId)}catch(_){/* Consent remains valid even if queueing fails. */}
+   }
    return reply(200,{ok:true,subscribed:body.subscribed,consentVersion:VERSION,changed:changed.length>0});
   }catch(_){return reply(503,{ok:false,reason:'service_unavailable'});}
  };
