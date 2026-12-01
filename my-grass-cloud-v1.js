@@ -124,7 +124,7 @@
    const base=Number(l.baseRevision)||0;
    if(!Number.isSafeInteger(base)||base<0)throw Error('本机同步基线无效');
    if(l.dirty){
-    if(base!==r.revision)actions.conflicts.push(id);
+    if(r.deleted||base!==r.revision)actions.conflicts.push(id);
     else actions.push.push({recordId:id,expectedRevision:base});
    }else if(r.revision>base)(r.deleted?actions.remoteDeletions:actions.pull).push(id);
    else if(r.revision<base||(!r.deleted&&l.sha256&&r.sha256&&l.sha256!==r.sha256))actions.conflicts.push(id);
