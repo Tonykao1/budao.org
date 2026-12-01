@@ -74,7 +74,7 @@ test('restore rejects incorrectly relabelled individual entry and duplicate meta
 });
 test('limit guard fails closed instead of partially migrating too many notes or oversized record',async()=>{
  const item=archive();
- item.entries=Array.from({length:252},(_,i)=>({id:'id-'+i,reading:{audioId:null}}));
+ item.entries=Array.from({length:254},(_,i)=>({id:'id-'+i,reading:{audioId:null}}));
  item.currentDraft.reading.audioId=null;item.audioManifest.requiredAudioIds=[];
  await assert.rejects(Bridge.buildPlan({scope:SCOPE,archive:item}),/容量上限/);
  const big=archive();big.entries[0].reflection.text='large'.repeat(10000);
