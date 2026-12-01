@@ -25,7 +25,8 @@ function createProvider(env=process.env,transport=fetch){
    if(!r.ok)throw Error('provider_status_unavailable');
    const data=await r.json(),event=data?.last_event;
    if(data?.id!==id||!states.has(event))throw Error('provider_status_unavailable');
-   return event;
+   // Do not store open/click engagement events or use them to track residents.
+   return ['opened','clicked'].includes(event)?null:event;
   }
  };
 }
