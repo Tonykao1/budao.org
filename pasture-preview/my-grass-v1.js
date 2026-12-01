@@ -1693,10 +1693,18 @@ async function startOrStopRecording(){
   // The current local archive is never replaced. Restore is only allowed when empty.
   function backupIsEmpty(){
    const keys=persistentKeys();
-   if(getJson(keys.entries,[]).length||getJson(keys.micros,[]).length)return false;
-   const graph=getJson(keys.graph,{});
+   if(String(microDraft||'').trim())return false;
+   const originalEntries=getStored(keys.entries),originalMicros=getStored(keys.micros);
+   const storedEntries=getJson(keys.entries,null),storedMicros=getJson(keys.micros,null);
+   if((originalEntries!==null&&!Array.isArray(storedEntries))||
+      (originalMicros!==null&&!Array.isArray(storedMicros)))return false;
+   if((storedEntries||[]).length||(storedMicros||[]).length)return false;
+   const rawGraph=getStored(keys.graph),graph=getJson(keys.graph,null);
+   if(rawGraph!==null&&(!graph||!Array.isArray(graph.relations)||!Array.isArray(graph.events)||
+      (graph.bridges!==undefined&&!Array.isArray(graph.bridges))))return false;
    if(['relations','events','bridges'].some(k=>Array.isArray(graph?.[k])&&graph[k].length))return false;
-   const saved=getJson(keys.draft,null);
+   const rawDraft=getStored(keys.draft),saved=getJson(keys.draft,null);
+   if(rawDraft!==null&&!saved)return false;
    if(!saved)return true;
    return !(
      saved.reading?.audioId||saved.readingJourney||saved.insightRecord||
