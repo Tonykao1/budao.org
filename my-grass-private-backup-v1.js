@@ -65,7 +65,12 @@
    throw Error('古卷与原声清单不一致，拒绝生成不完整备份');
   return ids;
  }
- function checkArchive(archive,scope){assertScope(scope);if(archive?.identityScope!==scope)throw Error('档案所属身份不一致');return audioIds(archive)}
+ function checkArchive(archive,scope){
+  assertScope(scope);if(archive?.identityScope!==scope)throw Error('档案所属身份不一致');
+  const ids=audioIds(archive);
+  for(const id of ids)if(!id.startsWith(scope+':'))throw Error('原声标识不属于当前牧场居民');
+  return ids;
+ }
  async function packRecordings(items,required){
   if(!Array.isArray(items)||items.length!==required.size)throw Error('原声数量不完整');
   let total=0;const seen=new Set(),packed=[];
