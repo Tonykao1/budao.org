@@ -411,7 +411,14 @@ async function handler(req,res){
         sources:Object.fromEntries(Object.entries(snapshot.sources)
           .map(([name,item])=>[name,item.state]))});
     }
-    return sendJson(res,200,await runDaily(sql,new Date(),cfg));
+    const result=await runDaily(sql,new Date(),cfg);
+    // The existing daily report has priority; welcome processing never blocks it.
+    // Do not run side effects on the dry-run path.
+    if(result.sent||result.skipped==="already_caught_up"){
+      try{await require("./pasture-letter-batch").refreshStatuses(sql);}catch(_){console.error("BUDAO Daily welcome status unavailable");}
+      try{await require("./pasture-letter-batch").runBatch(sql);}catch(_){console.error("BUDAO Daily welcome batch unavailable");}
+    }
+    return sendJson(res,200,result);
   }catch(error){
     console.error("BUDAO Daily failed:",clean(error?.code||error?.name||"unknown",32));
     return sendJson(res,503,{ok:false,reason:"daily_digest_failed"});
