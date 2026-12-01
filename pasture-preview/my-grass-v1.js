@@ -909,6 +909,23 @@ function stageReading(){
     tx.oncomplete=()=>resolve(true);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
    })}finally{db.close()}
   }
+  // Atomic write-once restore. Never use the ordinary recorder's put() for imports.
+  async function putAudioIfAbsent(id,blob){
+   const owner=scope;
+   if(!residentAccess()||owner!==residentScope()||
+      typeof id!=='string'||!id.startsWith(owner+':')||
+      !(blob instanceof Blob)||!blob.size||blob.size>20*1024*1024)
+    throw Error('原声音频与登录居民不匹配或大小无效');
+   const db=await audioDatabase();
+   try{return await new Promise((resolve,reject)=>{
+    const tx=db.transaction('recordings','readwrite');
+    // IDB add() is transactional and fails if any other tab saved this ID first.
+    const req=tx.objectStore('recordings').add({id,owner,blob,createdAt:iso(),mimeType:blob.type});
+    tx.oncomplete=()=>resolve(true);
+    tx.onerror=()=>reject(tx.error||req.error||Error('原声音频已经存在，拒绝覆盖'));
+    tx.onabort=()=>reject(tx.error||req.error||Error('原声恢复被取消'));
+   })}finally{db.close()}
+  }
   async function getAudio(id){
    const db=await audioDatabase();
    try{return await new Promise((resolve,reject)=>{
@@ -1878,7 +1895,7 @@ async function startOrStopRecording(){
     for(const row of restored.recordings){
      if(!residentAccess()||scope!==owner||scope!==residentScope())
       throw Error('用户身份已变化，停止恢复');
-     await putAudio(row.id,new Blob([row.bytes],{type:row.mimeType}));
+     await putAudioIfAbsent(row.id,new Blob([row.bytes],{type:row.mimeType}));
      inserted.push(row.id);
     }
     const updates=[
