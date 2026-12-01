@@ -78,6 +78,14 @@
   if(td.decode(plain)!=='BUDAO-MY-GRASS-CLOUD-VERIFY-v1')throw Error('同步口令校验失败');
   return key;
  }
+ async function verifyVaultKey({owner,key,descriptor}){
+  const id=ownerId(owner);
+  if(descriptor?.version!==SCHEMA)throw Error('同步密钥版本不兼容');
+  const plain=await decrypt(key,{nonce:descriptor.verifyNonce,ciphertext:descriptor.verifyCiphertext,sha256:descriptor.verifySha256},
+   associated(id,'vault','verify'),64);
+  if(td.decode(plain)!=='BUDAO-MY-GRASS-CLOUD-VERIFY-v1')throw Error('同步口令校验失败');
+  return true;
+ }
  async function sealRecord({key,owner,id,kind,data}){
   const user=ownerId(owner),rid=recordId(id);
   if(!kinds.includes(kind))throw Error('记录类型无效');
@@ -138,5 +146,5 @@
   return actions;
  }
  return Object.freeze({ITERATIONS,SCHEMA,MAX_RECORD_BYTES,AUDIO_CHUNK_BYTES,createVault,unlockVault,
-  sealRecord,openRecord,sealAudioChunk,openAudioChunk,planSync});
+  verifyVaultKey,sealRecord,openRecord,sealAudioChunk,openAudioChunk,planSync});
 });
