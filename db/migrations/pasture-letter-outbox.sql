@@ -1,3 +1,5 @@
+-- Apply after pasture-mail-consent.sql. No backfill or automatic opt-in.
+ALTER TABLE public.pasture_mail_preferences ADD COLUMN IF NOT EXISTS consent_event_id uuid;
 -- No existing residents are queued. Apply only after isolated integration review.
 CREATE TABLE IF NOT EXISTS public.pasture_letter_outbox (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
