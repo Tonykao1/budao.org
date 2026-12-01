@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const {makeHandler,fingerprint}=require('../api/_security/pasture-release-health')._test;
-const row={project:'synthetic-project',branch:'synthetic-branch',database:'neondb',audit:true,limits:true,consent:true,events:true,outbox:true};
+const row={project:'synthetic-project',branch:'synthetic-branch',database:'neondb',audit:true,limits:true,consent:true,events:true,outbox:true,budget:true,receipt:true};
 function response(){return {setHeader(){},status(n){this.code=n;return this},json(b){this.body=b;return this}}}
 const env={VERCEL_ENV:'production',PASTURE_RELEASE_DB_FINGERPRINT:fingerprint(row)};
 test('release probe returns only booleans, never identifiers or secrets',async()=>{
