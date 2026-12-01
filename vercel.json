@@ -11,6 +11,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/my-grass-cloud",
+      "destination": "/api/publish-route?service=my-grass-cloud"
+    },
+    {
       "source": "/api/tent-media",
       "destination": "/api/publish-route?service=tent-media"
     },
