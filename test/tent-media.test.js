@@ -102,7 +102,7 @@ test("private upload, moderation, atomic public feed and withdrawal", async t =>
   await act(reviewer,"withdraw");
   assert.equal((await call("",null,pub)).code,404);
   assert.deepEqual((await call("",null,feed)).body.albums,[]);
-  const second = (await call(owner,album)).body;
+  const second = (await call(owner,{...album,title:"260101·测试相册"})).body;
   const send = (who,action,revision,extra={}) => call(who,{action,revision,album:second.id,...extra});
   const secondPng = await sharp(png).negate().png().toBuffer();
   const anotherPhoto = {...photo,data:secondPng.toString("base64"),sha256:crypto.createHash("sha256").update(secondPng).digest("hex")};
@@ -124,7 +124,18 @@ test("private upload, moderation, atomic public feed and withdrawal", async t =>
   assert.deepEqual((await call("",null,feed)).body.albums,[]);
   const release = await send(reviewer,"publish",batch.body.revision);
   assert.equal(release.body.id,second.id);
-  assert.equal((await call("",null,feed)).body.albums[0].photos.length,2);
+  const secondPublic=(await call("",null,feed)).body.albums[0];
+  assert.equal(secondPublic.photos.length,2);
+  assert.equal(secondPublic.title,"测试相册");
+  assert.equal(secondPublic.date,"2026-01-01");
+  assert.equal((await call(owner)).body.albums.find(a=>a.id===second.id).title,"260101·测试相册");
   const {rows}=await db.query("SELECT count(*) AS n FROM tent_media_audit WHERE album_id=$1",[id]);
   assert.equal(+rows[0].n,rev);
+});
+
+test("public album title removes only matching archive date prefix", async()=>{
+  const {list}=require("../api/_security/tent-media-store");
+  const names=["260523·金海湖锯齿崖","260523 · 金海湖锯齿崖","260524·其他标题","鹿皮关·领袖行军","260523·","温榆晴波"];
+  const db={query:async()=>({rows:names.map((title,i)=>({id:String(i),title,date:"2026-05-23",photos:[]}))})};
+  assert.deepEqual((await list(db,null)).albums.map(a=>a.title),["金海湖锯齿崖","金海湖锯齿崖","260524·其他标题","鹿皮关·领袖行军","260523·","温榆晴波"]);
 });
