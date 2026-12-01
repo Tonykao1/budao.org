@@ -25,7 +25,7 @@ test('welcome uses opaque fragment token, never email or resident identifier in 
  assert.ok(!letter.text.includes(email));assert.equal(domain.tokenHash('bad'),null);
 });
 test('queue and claim require current generation and unique welcome; unsubscribe cannot alter a renewed consent',()=>{
- assert.match(store.QUEUE_SQL,/p\.consent_event_id=e\.id/);assert.match(store.QUEUE_SQL,/ON CONFLICT\(user_id,letter_key\) DO NOTHING/);
+ assert.match(store.QUEUE_SQL,/p\.consent_event_id=e\.id/);assert.match(store.QUEUE_SQL,/ON CONFLICT\(user_id,letter_key\) DO UPDATE/);assert.match(store.QUEUE_SQL,/claimed_at IS NULL/);
  assert.match(store.CLAIM_SQL,/FOR UPDATE OF o SKIP LOCKED/);assert.match(store.CHECK_SQL,/p\.consent_event_id=e\.id/);
  assert.match(store.UNSUBSCRIBE_SQL,/p\.consent_event_id=t\.consent_id/);assert.match(store.UNSUBSCRIBE_SQL,/INSERT INTO pasture_mail_consent_events/);
 });
@@ -72,4 +72,21 @@ test('welcome 01 action destinations exist and correspond to site navigation',()
  for(const [target,label] of [['test.html','步道'],['tongdao.html','同道']]){
   assert.ok(fs.existsSync(path.join(root,target)));assert.ok(home.includes('href="/'+target+'">'+label+'</a>'));
  }
+});
+
+test('all six welcome versions retain two real destinations and localized withdrawal',()=>{
+ const L=require('../global/pasture-mail-locale');
+ assert.deepEqual(L.supported,['zh-Hans','zh-Hant','en','ja','es','ko']);
+ const subjects=new Set();
+ for(const lang of L.supported){
+  const token=domain.createToken(),r=domain.renderWelcome(token,lang),url=new URL(r.unsubscribe);
+  subjects.add(r.subject);
+  assert.ok(r.text.includes('https://budao.org/test.html'));
+  assert.ok(r.text.includes('https://budao.org/tongdao.html'));
+  assert.ok(r.text.includes(r.unsubscribe));
+  assert.equal(url.hash.slice(1),token);
+  assert.equal(url.searchParams.get('lang'),lang==='zh-Hans'?null:lang);
+  assert.ok(L.get(lang).notice&&L.get(lang).unsubButton);
+ }
+ assert.equal(subjects.size,6);assert.throws(()=>domain.renderWelcome(domain.createToken(),'invalid'));
 });
