@@ -30,3 +30,7 @@
 - 简短、温暖、有力、鲜明（Sharp），不做平台介绍，不以注册感谢或营销推销为中心。两个行动入口：「寻找下一条线路」（/test.html，步道、本周同行、日历与报名）与「体验一次步道」（/tongdao.html，同道流程引导）。第一封不直接招募带领人，不以附近没有活动为前提。长期标志性问候语「下一程，见。」；欢迎信01使用已确认定稿。
 - 内容目标与投递授权分离：不以参与、注册或订阅作为归属条件；尊重自愿同行和随时退订。站内邀请与电子邮件授权分别管理。
 - 2026-12-01 确认最终双入口文案；欢迎信不带宗教色彩，不意味着实际步道及同道流程没有读经、祷告。两个入口均使用已存在页面，不改变其内容及使命。
+
+## Daily reporting: WELCOME-01
+- Append 欢迎信01 to the existing BUDAO Daily report (08:00 UTC+8), no new cron or separate email. Report accepted within the report window, cumulative accepted, current queued/claimed/uncertain/cancelled counts, and up to 100 masked accepted recipient addresses with timestamps. Never claim inbox delivery without provider delivery events. Missing ledger = not connected, query failure = unavailable, not zero.
+- No plaintext address in email or durable digest snapshot; full address remains available only through the existing single-record audited, reauthenticated steward access. Recipient address in digest is the current stored mask; do not treat it as immutable provider receipt. Provider delivery/bounce event integration remains a release gate.
