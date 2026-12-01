@@ -64,7 +64,9 @@ test("steward code format is non-ambiguous and permanent-looking", () => {
   const code = generateStewardCode();
   assert.match(code, /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}$/);
   assert.equal(/[0O1IL]/.test(code), false);
-  assert.equal(code.includes("EB-"), false);
+  // Legacy EB- is a prefix, not a forbidden substring of random code groups.
+  assert.equal(code.startsWith("EB-"), false);
+  assert.equal(isStewardCode("AAEB-CDEF-GHJK"), true);
   for (const char of code.replaceAll("-", "")) assert.equal(STEWARD_CODE_ALPHABET.includes(char), true);
 });
 
