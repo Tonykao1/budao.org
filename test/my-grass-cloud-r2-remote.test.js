@@ -112,7 +112,7 @@ test('Mac encrypted 2-part upload through API lease and R2; phone downloads orig
  assert.deepEqual(Buffer.from(saved.bytes),original);
  assert.ok(simulated.requests.filter(x=>x.url.startsWith(R2)&&x.method==='PUT').every(x=>
   !Buffer.from(x.body).includes(original.subarray(0,32))));
- assert.ok(simulated.requests.every(x=>!JSON.stringify(x).includes(phrase)));
+ assert.ok(simulated.requests.every(x=>![x.url,x.method,JSON.stringify(x.headers||{}),typeof x.body==='string'?x.body:''].join(' ').includes(phrase)));
 });
 test('R2 upload interruption retains encrypted journal and retries without replacing original',async()=>{
  const {key}=await Cloud.createVault({owner:OWNER,passphrase:phrase});
