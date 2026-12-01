@@ -51,6 +51,9 @@ async function ensureSchema(sql){
   return ready;
 }
 // The existing daily email and its durable snapshot must never contain raw recipient addresses.
+function deliveryLabel(event){
+  return ({delivered:"收件服务器确认接受",bounced:"退信",failed:"失败",suppressed:"拦截",canceled:"取消",complained:"投诉",delivery_delayed:"延迟",sent:"已提交服务商",queued:"服务商排队",scheduled:"服务商排期"})[event]||"尚未确认";
+}
 function maskedRecipient(value){
   const mask=String(value||"");
   return /^[^@\s<>*]{1,2}\*{3}@[a-z0-9.-]+\.[a-z0-9-]+$/i.test(mask)&&mask.length<=254?mask:"（地址已隐藏）";
@@ -60,7 +63,7 @@ async function collectWelcome(sql,start,end){
   if(!tables[0]?.ready)return {name:"welcome",state:"not_connected",data:null};
   return source("welcome",async()=>{
     const rows=await sql`WITH letters AS (
-      SELECT o.state,o.created_at,o.sent_at,u.email_masked
+      SELECT o.state,o.created_at,o.sent_at,o.provider_event,o.provider_checked_at,u.email_masked
       FROM pasture_letter_outbox o JOIN pasture_users u ON u.id=o.user_id
       WHERE o.letter_key='welcome-v1'
     ), stats AS (
@@ -69,17 +72,22 @@ async function collectWelcome(sql,start,end){
         COUNT(*) FILTER(WHERE state='QUEUED') AS queued,
         COUNT(*) FILTER(WHERE state='CLAIMED') AS claimed,
         COUNT(*) FILTER(WHERE state='UNCERTAIN') AS uncertain,
-        COUNT(*) FILTER(WHERE state='CANCELLED') AS cancelled
+        COUNT(*) FILTER(WHERE state='CANCELLED') AS cancelled,
+        COUNT(*) FILTER(WHERE state='SENT' AND provider_event='delivered') AS delivered,
+        COUNT(*) FILTER(WHERE state='SENT' AND provider_event IN ('bounced','failed','suppressed','canceled')) AS failed,
+        COUNT(*) FILTER(WHERE state='SENT' AND provider_event='complained') AS complained,
+        COUNT(*) FILTER(WHERE state='SENT' AND (provider_event IS NULL OR provider_event IN ('sent','queued','scheduled','delivery_delayed'))) AS unconfirmed
       FROM letters
     ), detail AS (
-      SELECT email_masked,sent_at FROM letters
+      SELECT email_masked,sent_at,provider_event,provider_checked_at FROM letters
       WHERE state='SENT' AND sent_at>=${start}::timestamptz AND sent_at<${end}::timestamptz
       ORDER BY sent_at DESC,email_masked LIMIT 100
-    ) SELECT stats.*,COALESCE((SELECT jsonb_agg(jsonb_build_object('masked',email_masked,'sentAt',sent_at) ORDER BY sent_at DESC,email_masked) FROM detail),'[]'::jsonb) AS recipients FROM stats`;
+    ) SELECT stats.*,COALESCE((SELECT jsonb_agg(jsonb_build_object('masked',email_masked,'sentAt',sent_at,'event',provider_event,'checkedAt',provider_checked_at) ORDER BY sent_at DESC,email_masked) FROM detail),'[]'::jsonb) AS recipients FROM stats`;
     const r=rows[0]||{};
     return {accepted:num(r.accepted),totalAccepted:num(r.total_accepted),queued:num(r.queued),
       claimed:num(r.claimed),uncertain:num(r.uncertain),cancelled:num(r.cancelled),
-      recipients:(Array.isArray(r.recipients)?r.recipients:[]).slice(0,100).map(x=>({masked:maskedRecipient(x.masked),sentAt:x.sentAt}))};
+      delivered:num(r.delivered),failed:num(r.failed),complained:num(r.complained),unconfirmed:num(r.unconfirmed),
+      recipients:(Array.isArray(r.recipients)?r.recipients:[]).slice(0,100).map(x=>({masked:maskedRecipient(x.masked),sentAt:x.sentAt,event:deliveryLabel(x.event),checkedAt:x.checkedAt||null}))};
   });
 }
 async function collectDb(sql,start,end,cfg={}){
@@ -272,10 +280,11 @@ function formatDigest(data){
     lines.push("本期服务商已接受 "+w.accepted+" 封，累计接受 "+w.totalAccepted+" 封（不等于确认送达）。",
       "当前队列：待发送 "+w.queued+" 封、处理中 "+w.claimed+" 封、投递不确定 "+w.uncertain+" 封、已取消 "+w.cancelled+" 封。",
       "本期已接受的收件地址（脱敏）：");
-    for(const recipient of w.recipients)lines.push("· "+maskedRecipient(recipient.masked)+" · "+localDate(recipient.sentAt));
+    if(Number.isFinite(w.delivered))lines.push("累计收件服务器确认接受 "+w.delivered+" 封、退信或失败 "+w.failed+" 封、投诉 "+w.complained+" 封、尚未确认 "+w.unconfirmed+" 封。");
+    for(const recipient of w.recipients)lines.push("· "+maskedRecipient(recipient.masked)+" · "+localDate(recipient.sentAt)+" · "+(recipient.event||"尚未确认"));
     if(!w.recipients.length)lines.push("· 无已记录的接受记录");
     if(w.accepted>w.recipients.length)lines.push("· 另有 "+(w.accepted-w.recipients.length)+" 封未逐一列出");
-    lines.push("实际送达、退信与投诉尚未接入；完整地址仅通过牧场管家的授权单条查阅功能查看。");
+    lines.push("送达状态以服务商最近一次查询为准，不代表已进入收件箱或被阅读；完整地址仅通过牧场管家授权单条查阅。");
   }else lines.push(welcome?.state==="not_connected"?"投递台账尚未接入，不能确认发送数量。":sourceMessage(welcome));
   lines.push("牧场管家：https://www.budao.org/pasture-steward.html");
 
