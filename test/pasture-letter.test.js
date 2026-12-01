@@ -59,3 +59,9 @@ test('unsubscribe GET and forged origin cannot mutate; valid token is hashed and
  for(const bad of [{...req,method:'GET'},{...req,headers:{...req.headers,origin:'https://bad.test'}}]){const r=response();await handler(bad,r);assert.ok([403,405].includes(r.code));}
  assert.equal(calls,0);const r=response();await handler(req,r);assert.equal(r.code,200);assert.deepEqual(r.body,{ok:true,changed:true});
 });
+
+test('approved welcome 01 uses the exact short invitation and no religious language',()=>{
+ const token=domain.createToken(),letter=domain.renderWelcome(token);
+ assert.equal(domain.TEMPLATE_NAME,'欢迎信01');assert.equal(letter.subject,'下一程，见。');
+ assert.equal(letter.text,'你好，同行者。\n\n屏幕里，我们相遇。\n屏幕外，我们同行。\n\n第一次，或第一百次，\n每一次出发，都是新的开始。\n\n下一程，见。\n\n看看下一程 → https://budao.org\n\nBUDAO 步道\n\n---\n\n来去自由，同行随心。你可以随时退订。\n'+letter.unsubscribe+'\n');
+});
