@@ -13,4 +13,8 @@ async function claim(q,id){const token=createToken();const row=(await q(CLAIM_SQ
 async function eligible(q,id){return (await q(CHECK_SQL,[id,VERSION]))[0]||null}
 async function unsubscribe(q,token){const hash=tokenHash(token);if(!hash)return false;return (await q(UNSUBSCRIBE_SQL,[hash,VERSION])).length>0}
 async function finish(q,id,state){if(!['SENT','CANCELLED','UNCERTAIN'].includes(state))throw Error('invalid_state');return (await q("UPDATE pasture_letter_outbox SET state=$2,sent_at=CASE WHEN $2='SENT' THEN now() ELSE NULL END WHERE id=$1::uuid AND state='CLAIMED' RETURNING id",[id,state])).length===1}
-module.exports={QUEUE_SQL,CLAIM_SQL,CHECK_SQL,UNSUBSCRIBE_SQL,queueWelcome,claim,eligible,unsubscribe,finish};
+async function finishAccepted(q,id,providerId){
+ if(!require('./pasture-letter-provider').validId(providerId))throw Error('invalid_provider_id');
+ return (await q("UPDATE pasture_letter_outbox SET state='SENT',sent_at=now(),provider_id=$2,provider_event='sent',provider_checked_at=NULL WHERE id=$1::uuid AND state='CLAIMED' RETURNING id",[id,providerId])).length===1;
+}
+module.exports={finishAccepted,QUEUE_SQL,CLAIM_SQL,CHECK_SQL,UNSUBSCRIBE_SQL,queueWelcome,claim,eligible,unsubscribe,finish};
