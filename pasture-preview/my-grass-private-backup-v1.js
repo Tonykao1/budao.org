@@ -49,6 +49,12 @@
  }
  function audioIds(archive){
   if(!archive||archive.format!=='budao-my-grass'||archive.version!==2)throw Error('私人古卷格式不符合要求');
+  if(!Array.isArray(archive.entries)||!Array.isArray(archive.micros)||
+    !archive.currentDraft||typeof archive.currentDraft.id!=='string'||
+    !archive.lightGraph||!Array.isArray(archive.lightGraph.relations)||!Array.isArray(archive.lightGraph.events)||
+    (archive.lightGraph.bridges!==undefined&&!Array.isArray(archive.lightGraph.bridges))||
+    archive.entries.length>5000||archive.micros.length>20000)
+    throw Error('私人古卷内容结构不完整');
   const ids=new Set();
   const entries=[...(Array.isArray(archive.entries)?archive.entries:[]),archive.currentDraft].filter(Boolean);
   for(const entry of entries){
