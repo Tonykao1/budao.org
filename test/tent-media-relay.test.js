@@ -12,6 +12,7 @@ test("MI-01: private relay imports once under steward identity and never publish
   const db=new PGlite();
   t.after(()=>db.close());
   for(const file of ["20261128_tent_media_foundation","20261128_tent_media_objects","20261130_tent_media_relay"])await db.exec(readFileSync("db/migrations/"+file+".sql","utf8"));
+  await db.exec(readFileSync("db/migrations/20261201_tent_media_relay_capacity.sql","utf8"));
   process.env.BUDAO_SESSION_SECRET=randomBytes(32).toString("hex");
   const api=handler(()=>({query:db.query.bind(db),connect:async()=>({query:db.query.bind(db),release(){}})}));
   const session=name=>createSessionCookie({id:name,username:name}).split(";")[0];
@@ -86,4 +87,17 @@ test("MI-01: private relay imports once under steward identity and never publish
   const {rows:[kept]}=await db.query("SELECT count(*)::int AS n FROM tent_media_relay_items WHERE batch_id=$1",[invalid]);
   assert.equal(kept.n,2);
   assert.equal((await call(steward)).body.albums.length,1);
+  const large=randomUUID();
+  await db.query("INSERT INTO tent_media_relay_batches(id,title,location,activity_date,expected_count) VALUES($1,'Eleven photo fixture','Fixture','2026-05-28',11)",[large]);
+  for(let i=0;i<11;i++){
+    const data=await sharp({create:{width:180,height:130,channels:3,background:{r:20+i*17,g:140,b:50}}}).png().toBuffer();
+    await item(large,i,data);
+  }
+  const eleven=await call(steward,{...action,batch:large});
+  assert.equal(eleven.code,200,JSON.stringify(eleven.body));
+  const largeAlbum=(await call(steward)).body.albums.find(a=>a.id===eleven.body.id);
+  assert.equal(largeAlbum.photos.length,11);
+  assert.deepEqual(largeAlbum.photos.map(p=>p.caption),Array.from({length:11},(_,i)=>"测试说明 "+i));
+  assert.equal(largeAlbum.state,"draft");
+  await assert.rejects(db.query("INSERT INTO tent_media_relay_batches(id,title,location,activity_date,expected_count) VALUES($1,'Too many','Fixture','2026-05-28',13)",[randomUUID()]));
 });
