@@ -1,5 +1,5 @@
 'use strict';
-// SQL access always scoped by verified session owner ID, never request.body.ownerId.
+// SQL access always scoped by a verified session owner, never caller-selected IDs.
 const {neon}=require('@neondatabase/serverless');
 const {getDatabaseUrl}=require('../../db/client');
 const MAX_LIST=100;
