@@ -123,8 +123,8 @@ test('synthetic PostgreSQL audio quota migration caps per owner and rejects malf
   let r=await db.query('SELECT verified,size_bytes FROM my_grass_cloud_audio_parts WHERE owner_id=$1',[OWNER]);
   assert.equal(r.rows[0].verified,false);assert.equal(r.rows[0].size_bytes,2097168);
   await assert.rejects(db.query('INSERT INTO my_grass_cloud_audio_parts(owner_id,audio_id,part_index,cipher_sha256,size_bytes) VALUES($1,$2,16,$3,100)',[OWNER,AUDIO,SHA]));
-  // 19 more unique audio IDs with two-MiB reservations exceed 40MiB owner cap.
-  for(let i=1;i<20;i++){
+  // 18 further full chunks fit; the 20th full chunk must exceed 40MiB.
+  for(let i=1;i<19;i++){
    const audio='00000000-0000-0000-0000-'+i.toString(16).padStart(12,'0');
    await db.query('INSERT INTO my_grass_cloud_audio_parts(owner_id,audio_id,part_index,cipher_sha256,size_bytes) VALUES($1,$2,0,$3,2097168)',
     [OWNER,audio,SHA]);
