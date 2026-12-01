@@ -3,6 +3,7 @@ const {requireJsonPost,requireSameOrigin,sendJson}=require('./http');
 const {clientIp,consume}=require('./rate-limit');
 const domain=require('./my-grass-cloud-domain');
 const cloudStore=require('./my-grass-cloud-store');
+const audioHandler=require('./my-grass-cloud-audio-handler').makeHandler();
 const sessionDomain=require('./pasture-auth-domain');
 const sessionStore=require('./pasture-auth-store');
 const cardStore=require('./pasture-card-store');
@@ -17,7 +18,7 @@ async function authenticatedOwner(request){
  if(card?.status!=='ACTIVATED')return null;
  return result.user.id;
 }
-function makeHandler({enabled=domain.featureEnabled,identify=authenticatedOwner,store=cloudStore,rateLimit=consume}={}){
+function makeHandler({enabled=domain.featureEnabled,identify=authenticatedOwner,store=cloudStore,rateLimit=consume,audio=audioHandler}={}){
  return async function handler(request,response){
   response.setHeader('Referrer-Policy','no-referrer');
   if(!enabled())return sendJson(response,503,{ok:false,reason:'cloud_sync_disabled'});
@@ -38,7 +39,8 @@ function makeHandler({enabled=domain.featureEnabled,identify=authenticatedOwner,
      originalAudioAvailable:false,automaticSyncAvailable:false});
     const vault=await store.vaultForOwner(owner);
     if(!vault)return sendJson(response,409,{ok:false,reason:'vault_not_initialized'});
-    if(action==='list'){
+    if(action==='audioStatus')return audio({owner,method:'GET',url,response});
+     if(action==='list'){
      const after=url.searchParams.get('after');
      const cursor=after?domain.uuid(after):null;
      return sendJson(response,200,{ok:true,...await store.listRecords(owner,cursor)});
@@ -62,7 +64,9 @@ function makeHandler({enabled=domain.featureEnabled,identify=authenticatedOwner,
    }
    if(!await store.vaultForOwner(owner))
     return sendJson(response,409,{ok:false,reason:'vault_not_initialized'});
-   if(action==='commit'){
+   if(['audioLease','audioVerify','audioCommit'].includes(action))
+     return audio({owner,method:'POST',url,body,response});
+    if(action==='commit'){
     const input=domain.validateCommit(body);
     const result=await store.commit(owner,input);
     if(!result)return sendJson(response,409,{ok:false,reason:'revision_conflict'});
