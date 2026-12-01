@@ -74,6 +74,14 @@
    throw Error('现有古卷条目与原声超出当前云端容量上限，不能部分迁移');
   return {owner,voiceIds};
  }
+ function safeScripture(item){
+  if(!item||typeof item!=='object')return item;
+  const scripture=item.scripture;
+  if(!scripture||typeof scripture!=='object')return {...item};
+  const isEsV=String(scripture.source||'').toLowerCase()==='esv'||
+   /^english standard version(?:\s*\(esv\))?$/i.test(String(scripture.translation||''));
+  return {...item,scripture:isEsV?{...scripture,text:'',storage:'reference-only'}:{...scripture}};
+ }
  function validateRecord(row){
   const text=JSON.stringify({format:'budao-cloud-record',version:1,kind:row.kind,data:row.data});
   if(te.encode(text).length>MAX_RECORD_BYTES)throw Error('古卷存在超过24KB的单条记录，不能安全同步');
@@ -85,7 +93,7 @@
   for(const entry of archive.entries){
    const recordId=await stableId({owner,type:'entry',legacyId:entry.id});
    entryIds.push(recordId);
-   records.push(validateRecord({recordId,kind:'folio',data:{category:'legacy-entry',legacyId:entry.id,entry}}));
+   records.push(validateRecord({recordId,kind:'folio',data:{category:'legacy-entry',legacyId:entry.id,entry:safeScripture(entry)}}));
   }
   for(const item of archive.micros){
    const recordId=await stableId({owner,type:'micro',legacyId:item.id});
@@ -95,7 +103,7 @@
   const graphId=await stableId({owner,type:'graph',legacyId:'only'});
   records.push(validateRecord({recordId:graphId,kind:'insight',data:{category:'legacy-light-graph',graph:archive.lightGraph}}));
   const draftId=await stableId({owner,type:'draft',legacyId:'current'});
-  records.push(validateRecord({recordId:draftId,kind:'folio',data:{category:'legacy-current-draft',draft:archive.currentDraft}}));
+  records.push(validateRecord({recordId:draftId,kind:'folio',data:{category:'legacy-current-draft',draft:safeScripture(archive.currentDraft)}}));
   for(const legacyId of voiceIds){
    voiceRefs.push({legacyAudioId:legacyId,cloudAudioId:await stableId({owner,type:'audio',legacyId})});
   }
@@ -110,39 +118,58 @@
   return {owner,scope,records,voiceRefs,indexId,metadata:{entries:entryIds.length,micros:microIds.length,
    voiceMasters:voiceRefs.length,encryptedRecords:records.length}};
  }
- function restoreArchive({scope,plan,records}){
+ async function restoreArchive({scope,records}){
   const owner=ownerFromScope(scope);
-  if(plan?.owner!==owner||plan?.scope!==scope||!Array.isArray(plan.records)||!Array.isArray(records))
-   throw Error('恢复档案身份不匹配');
+  if(!Array.isArray(records)||records.length<3||records.length>MAX_RECORDS)
+   throw Error('待恢复的云端记录不完整');
+  const indexId=await stableId({owner,type:'index',legacyId:'only'});
   const byId=new Map(records.map(r=>[r.recordId,r]));
   if(byId.size!==records.length)throw Error('云端古卷含重复记录');
-  const idx=byId.get(plan.indexId);
+  const idx=byId.get(indexId);
   if(!idx||idx.kind!=='folio'||idx.data?.category!=='legacy-index'||idx.data.owner!==owner)
    throw Error('缺少已验证的古卷目录');
   const index=idx.data;
-  if(index.entryIds.length+index.microIds.length+3!==records.length||
-    index.entryIds.length+index.microIds.length+3!==plan.records.length)
+  if(!Array.isArray(index.entryIds)||!Array.isArray(index.microIds)||
+   !Array.isArray(index.voiceRefs)||!index.graphId||!index.draftId||
+   index.entryIds.length+index.microIds.length+3!==records.length)
    throw Error('云端古卷记录数量不完整');
-  const expect=new Set([...index.entryIds,...index.microIds,index.graphId,index.draftId,plan.indexId]);
+  const expect=new Set([...index.entryIds,...index.microIds,index.graphId,index.draftId,indexId]);
   if(expect.size!==records.length||records.some(r=>!expect.has(r.recordId)))
    throw Error('云端古卷目录与记录不一致');
-  function row(id,kind,category,key){
+  async function row(id,kind,category,key,legacyType){
    const record=byId.get(id);
    if(!record||record.kind!==kind||record.data?.category!==category||!record.data[key])
-    throw Error('云端古卷缺失必要的完整记录');
+    throw Error('云端古卷缺少必要的完整记录');
+   if(legacyType){
+    const legacyId=safeLabel(record.data[key].id,256);
+    if(record.data.legacyId!==legacyId||
+     id!==await stableId({owner,type:legacyType,legacyId}))
+     throw Error('云端古卷编号与原始内容不一致');
+   }
    return record.data[key];
   }
-  const entries=index.entryIds.map(id=>row(id,'folio','legacy-entry','entry'));
-  const micros=index.microIds.map(id=>row(id,'insight','legacy-micro','micro'));
-  const currentDraft=row(index.draftId,'folio','legacy-current-draft','draft');
-  const lightGraph=row(index.graphId,'insight','legacy-light-graph','graph');
+  if(index.graphId!==await stableId({owner,type:'graph',legacyId:'only'})||
+   index.draftId!==await stableId({owner,type:'draft',legacyId:'current'}))
+   throw Error('云端古卷固定目录编号无效');
+  const entries=[];
+  for(const id of index.entryIds)entries.push(await row(id,'folio','legacy-entry','entry','entry'));
+  const micros=[];
+  for(const id of index.microIds)micros.push(await row(id,'insight','legacy-micro','micro','micro'));
+  const currentDraft=await row(index.draftId,'folio','legacy-current-draft','draft');
+  const lightGraph=await row(index.graphId,'insight','legacy-light-graph','graph');
   const archive={format:FORMAT,version:VERSION,identityScope:scope,currentDraft,entries,micros,
    lightGraph,audioManifest:{included:false,requiredAudioIds:index.voiceRefs.map(v=>v.legacyAudioId)},
    exportedAt:index.exportedAt||null};
   const check=validateArchive({scope,archive});
-  const expectedAudioIds=new Set(index.voiceRefs.map(r=>r.cloudAudioId));
-  if(expectedAudioIds.size!==index.voiceRefs.length||check.voiceIds.size!==index.voiceRefs.length)
+  const voiceIds=new Set(index.voiceRefs.map(v=>v.legacyAudioId));
+  const cloudIds=new Set(index.voiceRefs.map(v=>v.cloudAudioId));
+  if(voiceIds.size!==check.voiceIds.size||cloudIds.size!==check.voiceIds.size)
    throw Error('原声音频对应关系不完整');
+  for(const voice of index.voiceRefs){
+   if(!check.voiceIds.has(voice.legacyAudioId)||
+    voice.cloudAudioId!==await stableId({owner,type:'audio',legacyId:voice.legacyAudioId}))
+    throw Error('原声音频身份映射与古卷不一致');
+  }
   return archive;
  }
  return Object.freeze({ownerFromScope,stableId,validateArchive,buildPlan,restoreArchive});
