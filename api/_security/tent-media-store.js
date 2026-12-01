@@ -83,12 +83,20 @@ async function mutateInTransaction(db,actor,b,image) {
     await q("INSERT INTO tent_media_audit(id,album_id,actor_id,action,revision) VALUES($1,$2,$3,$4,$5)",[randomUUID(),id,actor.id,action,result.revision]);
     return result;
 }
+// Internal archive identifiers are not part of the public editorial title.
+// Strip only a six-digit prefix matching the album's actual activity date.
+function publicTitle(title,date) {
+  if(typeof title!=="string" || typeof date!=="string" || !/^\d{4}-\d{2}-\d{2}$/.test(date))return title;
+  const code=date.slice(2).replace(/-/g,"");
+  const display=title.replace(new RegExp("^\\s*"+code+"\\s*[·・．.]\\s*"),"").trim();
+  return display || title;
+}
 async function list(db,actor) {
   const {rows} = await db.query(`SELECT t.id,t.title,t.location,t.activity_date::text AS date,t.published_on::text AS "publishedOn",t.state,t.revision,t.owner_id,
     COALESCE((SELECT json_agg(json_build_object('id',a.id,'alt',a.alt_text,'caption',a.caption,'approved',a.approved) ORDER BY a.position)
     FROM tent_media_assets a WHERE a.album_id=t.id AND ($1 OR (a.consent_confirmed AND a.approved))), '[]') AS photos
     FROM tent_media_albums t WHERE CASE WHEN $1 THEN (t.owner_id=$2 OR $3) ELSE t.state='published' END ORDER BY t.updated_at DESC`,[!!actor,actor?.id || "",isSteward(actor)]);
   if (actor) return {albums:rows.map(({owner_id,...a})=>({...a,mine:owner_id===actor.id})),steward:isSteward(actor)};
-  return {albums:rows.map(({id,title,location,date,publishedOn,photos})=>({id,title,location,date,publishedOn,published:true,photos:photos.map(p=>({...p,heroEligible:false,src:"/api/tent-media?photo="+p.id}))}))};
+  return {albums:rows.map(({id,title,location,date,publishedOn,photos})=>({id,title:publicTitle(title,date),location,date,publishedOn,published:true,photos:photos.map(p=>({...p,heroEligible:false,src:"/api/tent-media?photo="+p.id}))}))};
 }
 module.exports = {mutate,mutateInTransaction,list,uuid,fail};
