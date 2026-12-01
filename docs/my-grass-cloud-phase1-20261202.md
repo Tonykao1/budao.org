@@ -10,8 +10,14 @@ Date: 2026-12-02. This is a **development milestone**, not a production cloud-sy
 - Owner determined from the existing verified pasture cookie and **activated step-card** entitlement. No user ID accepted from client as an authority. The API reuses the existing Vercel function via `/api/my-grass-cloud`.
 - Migration file `db/migrations/my-grass-cloud-phase1.sql`, **not automatically executed**. Automated tests use synthetic values only.
 
+## Resumable original-voice transport (protocol-only)
+- `my-grass-cloud-audio-transfer-v1.js` provides explicit upload/download coordination with 2MiB AES-GCM encrypted chunks. Ciphertext and its manifest are stored in a caller-provided **durable local checkpoint journal** before the first network transfer. A retry checks existing authenticated cloud chunks and resumes without modifying the original voice.
+- The manifest includes SHA-256 of the complete original and encrypted chunks. Checkpoint ciphertext is decrypted and verified against the original before upload. Download authenticates every encrypted chunk and checks the original SHA-256; a **save-if-absent** adapter must forbid overwriting any existing recording.
+- The remote object-store adapter, server-side signing/authorization, object-storage checksums, and durable IndexedDB journal are **interfaces only** and have not been configured. Tests run against synthetic fake object storage.
+- This does not yet make real cross-device audio storage available to users.
+
 ## What is NOT completed
-1. The server does **not** yet have approved private object storage for audio. Audio chunk encryption is ready but **audio upload, resumable transfer, checksums at object storage, garbage collection and cross-device audio restore are not yet connected**.
+1. The server does **not** yet have approved private object storage for audio. An encrypted audio upload/resume/download coordinator now exists with synthetic tests, but **real object-store endpoints, authorization, checksums, garbage collection and live cross-device restoration remain unconnected**.
 2. The live My Grass folio is not yet integrated with the new `my-grass-cloud-sync-v1.js` coordinator or an atomic IndexedDB adapter. The production pasture remains locked as before.
 3. No automatic scheduled synchronization, offline background queue or account-based encryption-key recovery is active.
 4. No new data was stored or migrated in production Neon, and no real resident voice or devotional content was uploaded.
