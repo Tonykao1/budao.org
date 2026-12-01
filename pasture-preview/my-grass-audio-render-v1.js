@@ -49,7 +49,7 @@
   }
   return buffer;
  }
- async function render(blob,settings={},context=root){
+ async function render(blob,settings={},context=typeof window!=='undefined'?window:globalThis){
   if(!(blob instanceof Blob)||!blob.size)throw Error('缺少本人原声');
   const AudioCtor=context.AudioContext||context.webkitAudioContext;
   const OfflineCtor=context.OfflineAudioContext||context.webkitOfflineAudioContext;
