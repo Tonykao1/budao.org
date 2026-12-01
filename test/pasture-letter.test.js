@@ -63,5 +63,13 @@ test('unsubscribe GET and forged origin cannot mutate; valid token is hashed and
 test('approved welcome 01 uses the exact short invitation and no religious language',()=>{
  const token=domain.createToken(),letter=domain.renderWelcome(token);
  assert.equal(domain.TEMPLATE_NAME,'欢迎信01');assert.equal(letter.subject,'下一程，见。');
- assert.equal(letter.text,'你好，同行者。\n\n屏幕里，我们相遇。\n屏幕外，我们同行。\n\n第一次，或第一百次，\n每一次出发，都是新的开始。\n\n下一程，见。\n\n看看下一程 → https://budao.org\n\nBUDAO 步道\n\n---\n\n来去自由，同行随心。你可以随时退订。\n'+letter.unsubscribe+'\n');
+ assert.equal(letter.text,'你好，同行者。\n\n屏幕里，我们相遇。\n屏幕外，我们同行。\n\n第一次，或第一百次，\n每一次出发，都是新的开始。\n\n想和我们一起走？\n寻找下一条线路 → https://budao.org/test.html\n\n想知道我们怎样同行？\n体验一次步道 → https://budao.org/tongdao.html\n\n下一程，见。\n\nBUDAO 步道\n\n---\n\n来去自由，同行随心。你可以随时退订。\n'+letter.unsubscribe+'\n');
+});
+
+test('welcome 01 action destinations exist and correspond to site navigation',()=>{
+ const fs=require('node:fs'),path=require('node:path'),root=path.resolve(__dirname,'..');
+ const home=fs.readFileSync(path.join(root,'home.html'),'utf8');
+ for(const [target,label] of [['test.html','步道'],['tongdao.html','同道']]){
+  assert.ok(fs.existsSync(path.join(root,target)));assert.ok(home.includes('href="/'+target+'">'+label+'</a>'));
+ }
 });
