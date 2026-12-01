@@ -306,6 +306,21 @@
     }).then(function (result) {
       currentUserEmail = String(result.leader || "").trim().toLowerCase();
       if (!currentUserEmail) throw loginError("unauthorized", 401);
+      // Steward utility is not a fifth path. Only the verified login identity
+      // sees it; the server independently enforces steward authorization.
+      const existingStewardLink = document.getElementById("pasture-steward-entry");
+      if (existingStewardLink) existingStewardLink.remove();
+      if (currentUserEmail === "tony") {
+        const entrance = document.querySelector(".tent-entrance");
+        if (entrance) {
+          const link = document.createElement("a");
+          link.id = "pasture-steward-entry";
+          link.href = "/pasture-steward.html";
+          link.textContent = "牧场管家";
+          link.style.cssText = "font-size:12px;color:inherit;opacity:.85;text-decoration:underline";
+          entrance.appendChild(link);
+        }
+      }
       entryForm.reset();
       loginMessage.textContent = "";
       presence.classList.add("entrance-open");
