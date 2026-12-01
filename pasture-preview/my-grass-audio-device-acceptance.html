@@ -151,8 +151,13 @@ async function sha(blob){
 }
 function setOriginal(blob){
  if(micURL)URL.revokeObjectURL(micURL);
- originalBlob=blob;micURL=URL.createObjectURL(blob);$('original').src=micURL;
- $('dsp').disabled=!blob;$('delete').disabled=!blob;
+ originalBlob=blob;micURL=null;
+ if(!blob){
+  $('original').removeAttribute('src');$('original').load();
+  $('dsp').disabled=true;$('delete').disabled=true;return;
+ }
+ micURL=URL.createObjectURL(blob);$('original').src=micURL;
+ $('dsp').disabled=false;$('delete').disabled=false;
 }
 function cleanupCapture(){
  if(ticker){clearInterval(ticker);ticker=null}
