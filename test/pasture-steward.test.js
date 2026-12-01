@@ -92,3 +92,12 @@ test('persistent limit uses a single atomic reservation query',async()=>{
  assert.equal(await reserve(async(sql,params)=>{assert.deepEqual(params,[operator.id]);return [{attempts:1}]},operator.id),true);
  assert.equal(await reserve(async()=>[],operator.id),false);
 });
+
+test('welcome ledger returns only masked data and is denied to non-stewards',async()=>{
+ const req={...get,url:'/api/pasture-auth?steward=1&view=letters&page=1'},calls=[];
+ const db=()=>async(sql,params)=>{calls.push(sql);return sql.startsWith('SELECT count')?[{total:1,accepted:1,delivered:0}]:[{emailMasked:row.email_masked,state:'SENT',locale:'ja'}]};
+ const r=response();await fixture({db}).handler(req,r);assert.equal(r.code,200);
+ assert.equal(r.body.letters[0].locale,'ja');assert.equal(r.body.deliveryEnabled,false);
+ assert.ok(calls.every(s=>!(/email_ciphertext|email_nonce|email_tag|email_hash/.test(s))));assert.ok(!JSON.stringify(r.body).includes(email));
+ const no=response();await fixture({auth:()=>null,db:()=>assert.fail()}).handler(req,no);assert.equal(no.code,403);
+});
