@@ -14,6 +14,7 @@ function sample(){
   format:'budao-my-grass',version:2,identityScope:scope,
   entries:[{id:'entry-2',reading:{audioId:b},reflection:{text:'仅模拟内容'}}],
   currentDraft:{id:'draft-1',reading:{audioId:a}},
+  micros:[],lightGraph:{relations:[],events:[],bridges:[]},
   audioManifest:{requiredAudioIds:[b,a]},
  },recordings:[
   {id:a,mimeType:'audio/webm;codecs=opus',bytes:voice},
