@@ -419,9 +419,19 @@ body {
 
 .tent-entrance {
   display: grid;
-  gap: 28px;
+  gap: clamp(12px, 2.4svh, 24px);
   place-items: center;
   text-align: center;
+  max-height: 86svh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.light-path-choice { text-decoration: none; }
+@media (max-height: 680px) {
+  .tent-entrance { gap: 9px; }
+  .tent-entrance .path-choice { gap: 7px; padding: 4px 0; }
+  .tent-entrance .path-choice span { font-size: clamp(34px, 7svh, 44px); }
+  .tent-entrance .path-choice small { font-size: 12px; }
 }
 
 .presence.entrance-open:not(.route-open):not(.word-open):not(.prayer-open) .tent-entrance {
