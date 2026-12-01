@@ -61,6 +61,7 @@
   }}
   let scope='',key='',draft,entries=[],micros=[],tab='reading',archiveOpen=false,editingSavedId=null;
   let recorder=null,recordStream=null,recordChunks=[],recordStart=0,recordLimit=null,activeAudioURL=null,activePlayer=null;
+  let backupBusy=false;
   let audioPending=false,notice='',lightGraph={relations:[],events:[],bridges:[]},focusLight=null,focusRelationId=null;
   // DSP controls are transient audition settings, never archive mutations.
   let denoiseEnabled=false,denoiseStrength=35,denoiseMonitor=null,denoiseRequest=0;
@@ -875,8 +876,11 @@ function stageReading(){
     '<div class="gs-actions">'+
     '<button class="gs-smallbutton" type="button" data-action="download-audio" '+(!draft?.reading?.audioId||!!rerecordOriginal||['arming','recording','paused','finalizing'].includes(journeyPhase)?'disabled':'')+'>保存原声</button>'+
     '<button class="gs-smallbutton" type="button" data-action="export">导出档案</button>'+
+    '<button class="gs-smallbutton" type="button" data-action="backup-secure" '+(backupBusy?'disabled':'')+' title="包含本人古卷与全部原声，须自行保管口令与文件">加密备份</button>'+
+    '<button class="gs-smallbutton" type="button" data-action="restore-secure" '+(backupBusy?'disabled':'')+' title="仅在本机空白古卷恢复同一账号的加密备份">恢复备份</button>'+
     '<button class="gs-smallbutton" type="button" data-action="'+(archiveOpen?'return-stage':'archive')+'">'+(archiveOpen?'返回':'翻阅档案')+'</button></div>'+
     privateRecoveryPlaceholders()+'</footer>'+
+    '<input type="file" id="gsBackupRestoreFile" data-grass-backup-file accept=".json,application/json" hidden aria-label="选择我的牧草加密备份文件">'+
     '<div class="gs-status" id="gsStatus" role="status" aria-live="polite">'+escape(notice)+'</div>';
    if(tab==='reading'&&!archiveOpen&&!rerecordOriginal&&draft.reading.audioId&&(draft.scripture.verifiedAgainstRecording||draft.readingJourney?.status==='completed')){
     const host=$('#gsAudioHost');
@@ -1684,6 +1688,127 @@ async function startOrStopRecording(){
    }
    applyDspSettings();
   });
+
+  // Portable and encrypted user-controlled backup: no network, no silent upload.
+  // The current local archive is never replaced. Restore is only allowed when empty.
+  function backupIsEmpty(){
+   const keys=persistentKeys();
+   if(getJson(keys.entries,[]).length||getJson(keys.micros,[]).length)return false;
+   const graph=getJson(keys.graph,{});
+   if(['relations','events','bridges'].some(k=>Array.isArray(graph?.[k])&&graph[k].length))return false;
+   const saved=getJson(keys.draft,null);
+   if(!saved)return true;
+   return !(
+     saved.reading?.audioId||saved.readingJourney||saved.insightRecord||
+     String(saved.reflection||'').trim()||String(saved.scripture?.text||'').trim()||
+     String(saved.insightDraft?.heardText||'').trim()||String(saved.insightDraft?.todayText||'').trim()||
+     Object.values(saved.lightDraft||{}).some(v=>String(v||'').trim())
+   );
+  }
+  function startBackupDownload(content,filename){
+   const url=URL.createObjectURL(new Blob([JSON.stringify(content)],{type:'application/json;charset=utf-8'}));
+   const link=document.createElement('a');
+   link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();
+   window.setTimeout(()=>URL.revokeObjectURL(url),10000);
+  }
+  async function secureExportBackup(){
+   const Backup=window.BudaoGrassPrivateBackup;
+   if(!Backup){tell('安全备份组件未载入；没有导出私人数据。');return}
+   if(backupBusy||!residentAccess()||scope!==residentScope()||!draft)return;
+   if(audioPending||['arming','recording','paused','finalizing'].includes(journeyPhase)){
+    tell('请先结束本次录音，再备份完整古卷。');return;
+   }
+   const first=window.prompt('设置加密备份口令（至少12字符）。口令遗失后将无法恢复，请自行妥善保管。');
+   if(first===null)return;
+   const second=window.prompt('请再次输入相同的备份口令');
+   if(second===null)return;
+   if(first!==second||first.length<12){tell('两次备份口令不一致或长度不足12字符。');return}
+   const originalScope=scope;
+   backupBusy=true;render();tell('正在核验私人原声并生成加密备份…');
+   try{
+    const archive=C.buildTextArchive({scope,draft,entries,micros,lightGraph,exportedAt:iso()});
+    const recordings=[];
+    for(const id of archive.audioManifest.requiredAudioIds){
+     if(!residentAccess()||scope!==originalScope||scope!==residentScope())throw Error('用户身份已改变，停止备份');
+     const blob=await getAudio(id);
+     if(!blob||!blob.size)throw Error('缺少某段原声；不能生成不完整备份');
+     recordings.push({id,mimeType:blob.type||'audio/webm',bytes:new Uint8Array(await blob.arrayBuffer())});
+    }
+    if(!residentAccess()||scope!==originalScope||scope!==residentScope())throw Error('账号已变化，停止备份');
+    const envelope=await Backup.seal({scope:originalScope,archive,recordings,passphrase:first});
+    startBackupDownload(envelope,'budao-my-grass-encrypted-'+new Date().toISOString().slice(0,10)+'.json');
+    tell('加密备份已生成，请自行保管文件和口令；这不是云端同步。');
+   }catch(e){tell('备份未完成：'+String(e.message||e))}
+   finally{backupBusy=false;render()}
+  }
+  function selectSecureRestore(){
+   if(backupBusy||!residentAccess()||scope!==residentScope())return;
+   if(!backupIsEmpty()){tell('当前牧草已有私人内容；为保护原声，不能覆盖恢复。请使用空白古卷。');return}
+   const node=$('#gsBackupRestoreFile');
+   if(!node)return;
+   node.value='';node.click();
+  }
+  async function secureRestoreBackup(file){
+   const Backup=window.BudaoGrassPrivateBackup;
+   if(!Backup){tell('安全恢复组件未载入，未更动现有古卷。');return}
+   if(backupBusy||!file||!residentAccess()||scope!==residentScope())return;
+   if(!backupIsEmpty()){tell('当前古卷已有内容，拒绝覆盖恢复。');return}
+   if(file.size>100*1024*1024){tell('备份文件过大，拒绝读取。');return}
+   const passphrase=window.prompt('输入备份文件口令；内容仅在此浏览器内解密');
+   if(passphrase===null)return;
+   const owner=scope;
+   backupBusy=true;render();tell('正在本机验证加密备份…');
+   const inserted=[],written=[],oldValues={};
+   try{
+    const envelope=JSON.parse(await file.text());
+    const restored=await Backup.open({envelope,passphrase,expectedScope:owner});
+    if(!residentAccess()||scope!==owner||scope!==residentScope()||!backupIsEmpty())
+     throw Error('登录身份或本机内容已经改变，停止恢复');
+    if(!window.confirm('已验证加密文件属于当前账号，包含'+restored.archive.entries.length+'份档案及'+restored.recordings.length+'段原声。仅向空白本机古卷恢复，确认继续？'))
+     return;
+    for(const audio of restored.recordings){
+     if(!residentAccess()||scope!==owner||scope!==residentScope()||!backupIsEmpty())
+      throw Error('身份或本机古卷已变化，停止恢复');
+     if(await getAudio(audio.id))throw Error('本机已存在同一原声，拒绝覆盖');
+    }
+    const keys=persistentKeys();
+    for(const keyName of ['entries','micros','draft','graph'])oldValues[keys[keyName]]=getStored(keys[keyName]);
+    const archived=restored.archive;
+    for(const row of restored.recordings){
+     if(!residentAccess()||scope!==owner||scope!==residentScope())
+      throw Error('用户身份已变化，停止恢复');
+     await putAudio(row.id,new Blob([row.bytes],{type:row.mimeType}));
+     inserted.push(row.id);
+    }
+    const updates=[
+     [keys.entries,archived.entries],
+     [keys.micros,archived.micros],
+     [keys.draft,archived.currentDraft],
+     [keys.graph,archived.lightGraph]
+    ];
+    if(!residentAccess()||scope!==owner||scope!==residentScope()||!backupIsEmpty())
+     throw Error('账户或本机内容变化，停止恢复');
+    for(const [keyName,value] of updates){writeJson(keyName,value);written.push(keyName)}
+    // Only after all audio and text writes are complete do we expose restored state.
+    entries=archived.entries;micros=archived.micros;draft=archived.currentDraft;
+    lightGraph=archived.lightGraph;
+    editingSavedId=entries.some(e=>e.id===draft.id)?draft.id:null;
+    journey=draft.readingJourney||null;journeyPhase=journey?.status==='completed'?'completed':'idle';
+    journeyFinalMs=journey?.durationMs||0;C.setRuntimeReadingJourney(journey);
+    clearPlayer();archiveOpen=false;tab='reading';render();
+    tell('加密备份已恢复到当前浏览器，并已校验全部原声。请回听一段以完成实际设备验收。');
+   }catch(e){
+    // A partial failure never destroys an existing archive or audio master.
+    for(const keyName of written.reverse()){try{setStored(keyName,oldValues[keyName]===null?'null':oldValues[keyName])}catch(_){}}
+    for(const id of inserted.reverse()){try{await deleteAudio(id)}catch(_){}}
+    tell('恢复未完成，已尝试回滚；原有古卷未覆盖：'+String(e.message||e));
+   }finally{backupBusy=false;render()}
+  }
+  root.addEventListener('change',e=>{
+   if(!e.target?.matches?.('[data-grass-backup-file]'))return;
+   const file=e.target.files?.[0];if(file)void secureRestoreBackup(file);
+  });
+
   root.addEventListener('click',async e=>{
    const b=e.target.closest('button[data-action]');
    if(b?.disabled||b?.hasAttribute('data-building-feature'))return;
@@ -1710,6 +1835,8 @@ async function startOrStopRecording(){
     case 'withdraw-reading':await withdrawPublication('reading');break;
     case 'withdraw-insight':await withdrawPublication('insight');break;
     case 'export':exportTextArchive();break;
+    case 'backup-secure':await secureExportBackup();break;
+    case 'restore-secure':selectSecureRestore();break;
     case 'save':saveEntry();break;
     case 'finalize-insight':finalizeInsight();break;
     case 'light-focus':if(draft.insightRecord){focusLight=b.dataset.light;focusRelationId=null;render()}break;
