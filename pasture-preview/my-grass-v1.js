@@ -876,9 +876,9 @@ function stageReading(){
     '<div class="gs-actions">'+
     '<button class="gs-smallbutton" type="button" data-action="download-audio" '+(!draft?.reading?.audioId||!!rerecordOriginal||['arming','recording','paused','finalizing'].includes(journeyPhase)?'disabled':'')+'>保存原声</button>'+
     '<button class="gs-smallbutton" type="button" data-action="export">导出档案</button>'+
-    '<button class="gs-smallbutton" type="button" data-action="backup-secure" '+(backupBusy?'disabled':'')+' title="包含本人古卷与全部原声，须自行保管口令与文件">加密备份</button>'+
-    '<button class="gs-smallbutton" type="button" data-action="restore-secure" '+(backupBusy?'disabled':'')+' title="仅在本机空白古卷恢复同一账号的加密备份">恢复备份</button>'+
-    '<button class="gs-smallbutton" type="button" data-action="prepare-cloud-local" '+(backupBusy||cloudPrepareBusy?'disabled':'')+' title="只在本机整理加密同步候选档案，不会上传云端">整理云同步档案</button>'+
+    '<button class="gs-smallbutton" type="button" data-action="backup-secure" '+(backupBusy||cloudRestoreBusy||cloudPrepareBusy?'disabled':'')+' title="包含本人古卷与全部原声，须自行保管口令与文件">加密备份</button>'+
+    '<button class="gs-smallbutton" type="button" data-action="restore-secure" '+(backupBusy||cloudRestoreBusy||cloudPrepareBusy?'disabled':'')+' title="仅在本机空白古卷恢复同一账号的加密备份">恢复备份</button>'+
+    '<button class="gs-smallbutton" type="button" data-action="prepare-cloud-local" '+(backupBusy||cloudPrepareBusy||cloudRestoreBusy?'disabled':'')+' title="只在本机整理加密同步候选档案，不会上传云端">整理云同步档案</button>'+
     '<button class="gs-smallbutton" type="button" data-action="restore-cloud" '+(backupBusy||cloudPrepareBusy||cloudRestoreBusy?'disabled':'')+' title="经本人确认后从私人加密云端恢复，不覆盖任何旧原声">云端恢复</button>'+ 
     '<button class="gs-smallbutton" type="button" data-action="'+(archiveOpen?'return-stage':'archive')+'">'+(archiveOpen?'返回':'翻阅档案')+'</button></div>'+
     privateRecoveryPlaceholders()+'</footer>'+
@@ -1946,6 +1946,7 @@ async function startOrStopRecording(){
     journeyPhase=journey?.status==='completed'?'completed':'idle';
     journeyFinalMs=journey?.durationMs||0;
     C.setRuntimeReadingJourney(journey);
+    emitJourneyState();
     clearPlayer();archiveOpen=false;tab='reading';render();
     tell('私人云端古卷及 '+checked.verifiedAudio+' 段原声已恢复到本机；经节轨迹保留。请实际回听以完成设备验收。');
    }catch(e){
@@ -1958,7 +1959,7 @@ async function startOrStopRecording(){
   async function secureExportBackup(){
    const Backup=window.BudaoGrassPrivateBackup;
    if(!Backup){tell('安全备份组件未载入；没有导出私人数据。');return}
-   if(backupBusy||!residentAccess()||scope!==residentScope()||!draft)return;
+   if(backupBusy||cloudPrepareBusy||cloudRestoreBusy||!residentAccess()||scope!==residentScope()||!draft)return;
    if(audioPending||['arming','recording','paused','finalizing'].includes(journeyPhase)){
     tell('请先结束本次录音，再备份完整古卷。');return;
    }
@@ -1983,7 +1984,7 @@ async function startOrStopRecording(){
    finally{backupBusy=false;render()}
   }
   function selectSecureRestore(){
-   if(backupBusy||!residentAccess()||scope!==residentScope())return;
+   if(backupBusy||cloudPrepareBusy||cloudRestoreBusy||!residentAccess()||scope!==residentScope())return;
    if(!backupIsEmpty()){tell('当前牧草已有私人内容；为保护原声，不能覆盖恢复。请使用空白古卷。');return}
    const node=$('#gsBackupRestoreFile');
    if(!node)return;
@@ -1992,7 +1993,7 @@ async function startOrStopRecording(){
   async function secureRestoreBackup(file){
    const Backup=window.BudaoGrassPrivateBackup;
    if(!Backup){tell('安全恢复组件未载入，未更动现有古卷。');return}
-   if(backupBusy||!file||!residentAccess()||scope!==residentScope())return;
+   if(backupBusy||cloudPrepareBusy||cloudRestoreBusy||!file||!residentAccess()||scope!==residentScope())return;
    if(!backupIsEmpty()){tell('当前古卷已有内容，拒绝覆盖恢复。');return}
    if(file.size>100*1024*1024){tell('备份文件过大，拒绝读取。');return}
    const passphrase=await requestBackupPassphrase('restore');
@@ -2053,6 +2054,9 @@ async function startOrStopRecording(){
   root.addEventListener('click',async e=>{
    const b=e.target.closest('button[data-action]');
    if(b?.disabled||b?.hasAttribute('data-building-feature'))return;
+   if(cloudRestoreBusy&&b?.dataset?.action!=='restore-cloud'){
+    tell('私人云端恢复尚未结束；本轮不能同时修改古卷或录音。');return;
+   }
    if(!b){if(e.target?.classList?.contains('gs-light-orbit')&&focusLight){focusLight=null;render()}return}
    switch(b.dataset.action){
     case 'tab':if(b.dataset.tab==='reflection')await enterReflection();else setTab(b.dataset.tab);break;
