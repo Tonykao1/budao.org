@@ -35,7 +35,8 @@ test('restore is non-overwriting, first verifies all audio then rolls back parti
  assert.match(main,/if\(!backupIsEmpty\(\)\)/);
  assert.match(main,/Backup\.open\(\{envelope,passphrase,expectedScope:owner\}\)/);
  assert.match(main,/if\(await getAudio\(audio\.id\)\)throw Error\('本机已存在同一原声，拒绝覆盖'\)/);
- assert.match(main,/await putAudio\(row\.id,new Blob\(\[row\.bytes\]/);
+ assert.match(main,/await putAudioIfAbsent\(row\.id,new Blob\(\[row\.bytes\]/);
+ assert.match(main,/objectStore\('recordings'\)\.add\(\{id,owner,blob/);
  assert.match(main,/for\(const keyName of written\.reverse\(\)\)/);
  assert.match(main,/for\(const id of inserted\.reverse\(\)\)/);
  assert.match(main,/await deleteAudio\(id\)/);
