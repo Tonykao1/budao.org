@@ -8,7 +8,11 @@ const crypto=require('node:crypto');
 const {PGlite}=require('@electric-sql/pglite');
 const Cloud=require('../my-grass-cloud-v1.js');
 const Domain=require('../api/_security/my-grass-cloud-domain.js');
-const makeHandler=require('../api/_security/my-grass-cloud-handler.js')._test.makeHandler;
+const handlerModule=require('../api/_security/my-grass-cloud-handler.js')._test;
+const makeHandler=handlerModule.makeHandler;
+const realOwner=handlerModule.authenticatedOwner;
+const Auth=require('../api/_security/pasture-auth-domain.js');
+const SESSION_SECRET='synthetic-only-session-hmac-secret-2026-at-least-32-bytes';
 const makeAudio=require('../api/_security/my-grass-cloud-audio-handler.js').makeHandler;
 const makeCloudStore=require('../api/_security/my-grass-cloud-store.js')._test.makeStore;
 const makeAudioStore=require('../api/_security/my-grass-cloud-audio-store.js')._test.makeStore;
@@ -52,17 +56,28 @@ async function fixture(){
    k==='x-amz-checksum-sha256'?(headValid?Buffer.from('a'.repeat(64),'hex').toString('base64'):'invalid'):null}};
  };
  const audio=makeAudio({store:audioStore,sign,fetchImpl:checkR2,gate:()=>true});
- const identify=async req=>req._owner||null;
+ // The real cookie parser and session-HMAC/activated-card gate execute for
+ // every integration request. Only the private session/card *databases* are fake.
+ const tokenA='synthetic-cookie-user-a',tokenB='synthetic-cookie-user-b';
+ const sessionHash=t=>Auth.tokenHash(t,{PASTURE_SESSION_SECRET:SESSION_SECRET});
+ const cards=new Map([[A,'ACTIVATED'],[B,'ACTIVATED']]);
+ const users=new Map([[sessionHash(tokenA),{id:A,status:'ACTIVE'}],
+                      [sessionHash(tokenB),{id:B,status:'ACTIVE'}]]);
+ const identify=req=>realOwner(req,{auth:{readCookie:Auth.readCookie,tokenHash:sessionHash},
+  sessions:{sessionByTokenHash:async hash=>{const user=users.get(hash);return user?{user}:null}},
+  cards:{cardForUser:async id=>({status:cards.get(id)||'NONE'})}});
  const handler=makeHandler({enabled:()=>true,identify,store,rateLimit:()=>true,audio});
  const call=async(owner,method,action,body={},options={})=>{
-  const req=request(method,action,body,options);req._owner=owner;
+  const req=request(method,action,body,options);
+  if(owner===A)req.headers.cookie='budao_pasture_session='+tokenA;
+  else if(owner===B)req.headers.cookie='budao_pasture_session='+tokenB;
   const res=response();await handler(req,res);
   assert.equal(res.headers['cache-control'],'no-store');
   assert.equal(res.headers['x-content-type-options'],'nosniff');
   assert.equal(res.headers['referrer-policy'],'no-referrer');
   return res;
  };
- return {db,store,audioStore,call,received,headPass:()=>{headValid=true}};
+ return {db,store,audioStore,call,received,setCard:(owner,status)=>cards.set(owner,status),revokeSession:owner=>users.delete(sessionHash(owner===A?tokenA:tokenB)),headPass:()=>{headValid=true}};
 }
 test('full HTTP and real SQL store: vault creation, AES-GCM folio, CAS, owner isolation, tombstone',async()=>{
  const x=await fixture();
@@ -110,6 +125,9 @@ test('real HTTP middleware refuses missing resident card, wrong origin, invalid 
  try{
   const descriptor=(await Cloud.createVault({owner:A,passphrase:PHRASE})).descriptor;
   assert.equal((await x.call(null,'GET','status')).code,401);
+  x.setCard(A,'PENDING');
+  assert.equal((await x.call(A,'GET','status')).code,401,'unactivated card must not access cloud');
+  x.setCard(A,'ACTIVATED');
   assert.equal((await x.call(A,'POST','initVault',{action:'initVault',vault:descriptor},{origin:'https://evil.invalid'})).code,403);
   assert.equal((await x.call(A,'POST','initVault',{action:'initVault',vault:descriptor},{contentType:'text/plain'})).code,415);
   assert.equal((await x.call(A,'POST','initVault',{action:'initVault',vault:descriptor})).code,201);
@@ -119,6 +137,8 @@ test('real HTTP middleware refuses missing resident card, wrong origin, invalid 
   const limit=makeHandler({enabled:()=>true,identify:async()=>A,store:x.store,rateLimit:()=>false});
   const denied=response();await limit(request('GET','status'),denied);
   assert.equal(denied.code,429);
+  x.revokeSession(A);
+  assert.equal((await x.call(A,'GET','status')).code,401,'revoked synthetic cookie must not access cloud');
   const noAuth=makeHandler({enabled:()=>true,identify:async()=>null,store:x.store,rateLimit:()=>true});
   const denied2=response();await noAuth(request('GET','status'),denied2);
   assert.equal(denied2.code,401);
