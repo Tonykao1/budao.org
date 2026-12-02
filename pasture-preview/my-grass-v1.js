@@ -1837,6 +1837,124 @@ async function startOrStopRecording(){
    }
   }
 
+  // Cloud restore is always a manual action. The API stays disabled until the
+  // production, regional, legal and private-storage release gates are approved.
+  // A recovery journal makes audio+text reconstruction resumable after crashes.
+  function cloudRestoreIdentity(){
+   const B=window.BudaoGrassCloudLegacyBridge;
+   try{return residentAccess()&&residentScope()?B.ownerFromScope(residentScope()):null}
+   catch(_){return null}
+  }
+  function blankRestoreField(raw,type){
+   if(raw===null||raw==='null')return true;
+   let parsed;
+   try{parsed=JSON.parse(raw)}catch(_){return false}
+   if(type==='entries'||type==='micros')return Array.isArray(parsed)&&parsed.length===0;
+   if(type==='graph')return parsed&&typeof parsed==='object'&&
+    ['relations','events','bridges'].every(k=>parsed[k]===undefined||(Array.isArray(parsed[k])&&!parsed[k].length));
+   if(type==='draft')return parsed&&typeof parsed==='object'&&
+    !parsed.reading?.audioId&&!parsed.readingJourney&&!parsed.insightRecord&&
+    !String(parsed.reflection||'').trim()&&!String(parsed.scripture?.text||'').trim()&&
+    !String(parsed.insightDraft?.heardText||'').trim()&&!String(parsed.insightDraft?.todayText||'').trim()&&
+    !Object.values(parsed.lightDraft||{}).some(v=>String(v||'').trim());
+   return false;
+  }
+  function restoreCloudTextFromJournal({archive,originalScope,owner}){
+   if(!window.BudaoGrassCloudLegacyBridge)throw Error('缺少云端原声编号验证器');
+   const currentOwner=()=>cloudRestoreIdentity()===owner&&scope===originalScope;
+   if(!currentOwner()||String(microDraft||'').trim())
+    throw Error('账户改变或存在尚未保存的个人领受，停止恢复');
+   const names=persistentKeys();
+   const updates=[
+    ['entries',names.entries,archive.entries],
+    ['micros',names.micros,archive.micros],
+    ['draft',names.draft,archive.currentDraft],
+    ['graph',names.graph,archive.lightGraph]
+   ];
+   // Resume is idempotent: accept already-restored identical values, or only
+   // verifiably empty fields. No clearing or overwriting of other user edits.
+   for(const [type,k,value] of updates){
+    const raw=getStored(k),wanted=JSON.stringify(value);
+    if(raw!==wanted&&!blankRestoreField(raw,type))
+     throw Error('发现与恢复内容不同的本机古卷，已保留原声和恢复日志，绝不覆盖');
+   }
+   for(const [type,k,value] of updates){
+    if(!currentOwner())throw Error('身份改变；已保留本机恢复日志');
+    const wanted=JSON.stringify(value),raw=getStored(k);
+    if(raw!==wanted){
+     if(!blankRestoreField(raw,type))throw Error('恢复期间另一窗口编辑了古卷，停止覆盖');
+     setStored(k,wanted);
+    }
+    if(getStored(k)!==wanted)throw Error('私人古卷写入没有得到本机确认');
+   }
+   if(!currentOwner())throw Error('身份改变；恢复日志保留，可在本人重新登录后继续');
+  }
+  async function restoreFromPrivateCloud(){
+   const Bridge=window.BudaoGrassCloudLegacyBridge;
+   const Core=window.BudaoGrassCloud,Sync=window.BudaoGrassCloudSync;
+   const Remote=window.BudaoGrassCloudR2Remote;
+   const Recovery=window.BudaoGrassCloudLegacyRestore,Store=window.BudaoGrassCloudLegacyStore;
+   if(!Bridge||!Core||!Sync||!Remote||!Recovery||!Store){
+    tell('私人云端恢复组件尚未完整载入，本机古卷没有改变。');return;
+   }
+   if(cloudRestoreBusy||cloudPrepareBusy||backupBusy||!draft||!residentAccess()||scope!==residentScope())return;
+   if(audioPending||['arming','recording','paused','finalizing'].includes(journeyPhase)){
+    tell('请先结束本次原声录制，不能一边录音一边恢复。');return;
+   }
+   const originalScope=scope,owner=Bridge.ownerFromScope(originalScope);
+   const guard=()=>cloudRestoreIdentity();
+   cloudRestoreBusy=true;render();
+   try{
+    let journal=await Store.loadJournal({scope:originalScope,ownerIsCurrent:guard,indexedDB:window.indexedDB});
+    if(!journal){
+     if(!backupIsEmpty())throw Error('当前古卷已有私人内容，云端恢复只能在空白古卷进行');
+     // Check the real server release gate BEFORE asking for any recovery passphrase.
+     const transport=Sync.httpTransport({fetchImpl:window.fetch.bind(window)});
+     const status=await transport.status();
+     if(!status.vault)throw Error('云端私人古卷尚未初始化，不能恢复');
+     if(guard()!==owner)throw Error('牧场居民账号已变化');
+     const passphrase=await requestBackupPassphrase('cloud');
+     if(passphrase===null)return;
+     const key=await Core.unlockVault({owner,passphrase,descriptor:status.vault});
+     if(guard()!==owner)throw Error('账号已变更，不能访问云端原声');
+     tell('正在本机验证加密古卷、经节轨迹和每段原声音频…');
+     const remote=Remote.makeRemote({owner,key,ownerIsCurrent:guard,fetchImpl:window.fetch.bind(window)});
+     const prepared=await Recovery.prepare({scope:originalScope,key,transport,remote,
+      ownerIsCurrent:guard,normalizeJourney:C.normalizeReadingJourney});
+     if(guard()!==owner||!backupIsEmpty())throw Error('本机古卷或登录身份已改变');
+     if(!window.confirm('已完成云端加密古卷及 '+prepared.verifiedVoiceMasters+
+       ' 段私人原声的完整性核验。只向空白古卷恢复，不覆盖原始录音。确认继续？'))return;
+     if(guard()!==owner||!backupIsEmpty())throw Error('本机古卷或登录身份已改变');
+     await Store.stage({scope:originalScope,archive:prepared.archive,recordings:prepared.recordings,
+      ownerIsCurrent:guard,indexedDB:window.indexedDB});
+     journal=true;
+    }else{
+     if(!window.confirm('发现同一账号尚未完成的本机恢复日志。将核验既有原声并继续补齐古卷，不覆盖其他私人记录。确认继续？'))
+      return;
+    }
+    // Even on a retry after power loss, verify EVERY original master byte first.
+    const checked=await Store.verifyJournal({scope:originalScope,ownerIsCurrent:guard,indexedDB:window.indexedDB});
+    restoreCloudTextFromJournal({archive:checked.archive,originalScope,owner});
+    await Store.clearJournal({scope:originalScope,ownerIsCurrent:guard,indexedDB:window.indexedDB});
+    if(guard()!==owner)throw Error('账户已改变，不能展示其他居民的档案');
+    entries=checked.archive.entries;
+    micros=checked.archive.micros;
+    draft=checked.archive.currentDraft;
+    lightGraph=checked.archive.lightGraph;
+    editingSavedId=entries.some(e=>e.id===draft.id)?draft.id:null;
+    journey=draft.readingJourney||null;
+    journeyPhase=journey?.status==='completed'?'completed':'idle';
+    journeyFinalMs=journey?.durationMs||0;
+    C.setRuntimeReadingJourney(journey);
+    clearPlayer();archiveOpen=false;tab='reading';render();
+    tell('私人云端古卷及 '+checked.verifiedAudio+' 段原声已恢复到本机；经节轨迹保留。请实际回听以完成设备验收。');
+   }catch(e){
+    // Never roll back or delete authenticated originals after a partial text
+    // failure. The durable journal permits the owner to retry without cloud.
+    tell('云端恢复尚未完成：'+String(e?.message||e)+'。已有的本机原声绝不覆盖；恢复日志会保留供重试。');
+   }finally{cloudRestoreBusy=false;render()}
+  }
+
   async function secureExportBackup(){
    const Backup=window.BudaoGrassPrivateBackup;
    if(!Backup){tell('安全备份组件未载入；没有导出私人数据。');return}
