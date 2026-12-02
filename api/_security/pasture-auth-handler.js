@@ -9,6 +9,7 @@ module.exports = async function handler(request,response){
   const requestUrl=new URL(request.url||'/api/pasture-auth','https://budao.org');
   if(requestUrl.searchParams.get('releaseHealth')==='1')return require('./pasture-release-health')(request,response);
   if(requestUrl.searchParams.get('letterUnsubscribe')==='1')return require('./pasture-letter-unsubscribe')(request,response);
+  if(requestUrl.searchParams.get('returnGreeting')==='1')return require('./pasture-return-greeting')(request,response);
   if(requestUrl.searchParams.get('mailConsent')==='1')return require('./pasture-mail-consent')(request,response);
   if(requestUrl.searchParams.get('steward')==='1')return require('./pasture-steward')(request,response);
   try{
