@@ -1,7 +1,9 @@
 'use strict';
 const {neon}=require('@neondatabase/serverless');
 const {getDatabaseUrl}=require('../../db/client');
-const client=()=>neon(getDatabaseUrl());
+// Test injection is private to Node/PGlite; the live service uses real Neon.
+function makeStore({clientFactory}={}){
+const client=clientFactory||(()=>neon(getDatabaseUrl()));
 async function getPart(owner,audioId,index){
  const rows=await client()`SELECT cipher_sha256,size_bytes,verified
   FROM my_grass_cloud_audio_parts
@@ -45,4 +47,7 @@ async function reserveOperation(){
  RETURNING reserved_count`;
  return rows.length===1;
 }
-module.exports={getPart,reservePart,markVerified,listParts,reserveOperation};
+return Object.freeze({getPart,reservePart,markVerified,listParts,reserveOperation});
+}
+const live=makeStore();
+module.exports={...live,_test:{makeStore}};
