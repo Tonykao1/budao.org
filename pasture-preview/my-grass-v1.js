@@ -61,7 +61,7 @@
   }}
   let scope='',key='',draft,entries=[],micros=[],tab='reading',archiveOpen=false,editingSavedId=null;
   let recorder=null,recordStream=null,recordChunks=[],recordStart=0,recordLimit=null,activeAudioURL=null,activePlayer=null;
-  let backupBusy=false,cloudPrepareBusy=false;
+  let backupBusy=false,cloudPrepareBusy=false,cloudRestoreBusy=false;
   let audioPending=false,notice='',lightGraph={relations:[],events:[],bridges:[]},focusLight=null,focusRelationId=null;
   // DSP controls are transient audition settings, never archive mutations.
   let denoiseEnabled=false,denoiseStrength=35,denoiseMonitor=null,denoiseRequest=0;
@@ -878,7 +878,8 @@ function stageReading(){
     '<button class="gs-smallbutton" type="button" data-action="export">导出档案</button>'+
     '<button class="gs-smallbutton" type="button" data-action="backup-secure" '+(backupBusy?'disabled':'')+' title="包含本人古卷与全部原声，须自行保管口令与文件">加密备份</button>'+
     '<button class="gs-smallbutton" type="button" data-action="restore-secure" '+(backupBusy?'disabled':'')+' title="仅在本机空白古卷恢复同一账号的加密备份">恢复备份</button>'+
-    '<button class="gs-smallbutton" type="button" data-action="prepare-cloud-local" '+(backupBusy||cloudPrepareBusy?'disabled':'')+' title="只在本机整理加密同步候选档案，不会上传云端">整理云同步档案</button>'+ 
+    '<button class="gs-smallbutton" type="button" data-action="prepare-cloud-local" '+(backupBusy||cloudPrepareBusy?'disabled':'')+' title="只在本机整理加密同步候选档案，不会上传云端">整理云同步档案</button>'+
+    '<button class="gs-smallbutton" type="button" data-action="restore-cloud" '+(backupBusy||cloudPrepareBusy||cloudRestoreBusy?'disabled':'')+' title="经本人确认后从私人加密云端恢复，不覆盖任何旧原声">云端恢复</button>'+ 
     '<button class="gs-smallbutton" type="button" data-action="'+(archiveOpen?'return-stage':'archive')+'">'+(archiveOpen?'返回':'翻阅档案')+'</button></div>'+
     privateRecoveryPlaceholders()+'</footer>'+
     '<input type="file" id="gsBackupRestoreFile" data-grass-backup-file accept=".json,application/json" hidden aria-label="选择我的牧草加密备份文件">'+
@@ -895,10 +896,14 @@ function stageReading(){
   function audioDatabase(){
    return new Promise((resolve,reject)=>{
     if(!('indexedDB' in window))return reject(Error('当前浏览器无法保存原始音频。'));
-    const open=indexedDB.open(PREFIX+'.audio',1);
-    open.onupgradeneeded=()=>{if(!open.result.objectStoreNames.contains('recordings'))open.result.createObjectStore('recordings',{keyPath:'id'})};
+    const open=indexedDB.open(PREFIX+'.audio',2);
+    open.onupgradeneeded=()=>{
+      if(!open.result.objectStoreNames.contains('recordings'))open.result.createObjectStore('recordings',{keyPath:'id'});
+      if(!open.result.objectStoreNames.contains('cloudRestoreJournal'))open.result.createObjectStore('cloudRestoreJournal',{keyPath:'owner'});
+    };
     open.onerror=()=>reject(open.error||Error('音频库开启失败'));
-    open.onsuccess=()=>resolve(open.result);
+    open.onblocked=()=>reject(Error('另一标签页正在使用旧版原声库，请关闭后重试'));
+    open.onsuccess=()=>{open.result.onversionchange=()=>open.result.close();resolve(open.result)};
    });
   }
   async function putAudio(id,blob){
@@ -1743,15 +1748,15 @@ async function startOrStopRecording(){
     const dialog=document.createElement('dialog');
     if(typeof dialog.showModal!=='function'){tell('浏览器不支持安全口令输入框；请改用新版浏览器。');resolve(null);return}
     dialog.className='gs-backup-dialog';
-    dialog.setAttribute('aria-label',mode==='create'?'设置加密备份口令':'输入备份恢复口令');
+    dialog.setAttribute('aria-label',mode==='create'?'设置加密备份口令':mode==='cloud'?'输入私人云端恢复口令':'输入备份恢复口令');
     const creating=mode==='create';
     dialog.innerHTML='<form method="dialog" novalidate>'+
-     '<h3>'+(creating?'设置加密备份口令':'恢复备份')+'</h3>'+
+     '<h3>'+(creating?'设置加密备份口令':mode==='cloud'?'恢复私人云端':'恢复备份')+'</h3>'+
      '<p>口令遗失后无法恢复原声，请妥善保管。</p>'+
      '<label>加密口令<input type="password" data-passphrase autofocus minlength="12" maxlength="1024" autocomplete="off" required></label>'+
      (creating?'<label>再次输入<input type="password" data-passphrase-repeat minlength="12" maxlength="1024" autocomplete="off" required></label>':'')+
      '<div role="alert" class="gs-backup-error"></div>'+
-     '<div class="gs-backup-dialog-actions"><button type="submit" value="cancel">取消</button><button type="submit" value="confirm">'+(creating?'生成加密备份':'验证并恢复')+'</button></div>'+
+     '<div class="gs-backup-dialog-actions"><button type="submit" value="cancel">取消</button><button type="submit" value="confirm">'+(creating?'生成加密备份':mode==='cloud'?'解锁云端古卷':'验证并恢复')+'</button></div>'+
      '</form>';
     let settled=false;
     const done=v=>{
@@ -1782,7 +1787,7 @@ async function startOrStopRecording(){
   async function prepareCloudArchiveLocally(){
    const Bridge=window.BudaoGrassCloudLegacyBridge,DB=window.BudaoGrassCloudIDB;
    if(!Bridge||!DB){tell('云同步本机准备模块尚未完整载入，未修改私人数据。');return}
-   if(cloudPrepareBusy||backupBusy||!draft||!residentAccess()||scope!==residentScope())return;
+   if(cloudPrepareBusy||backupBusy||cloudRestoreBusy||!draft||!residentAccess()||scope!==residentScope())return;
    if(audioPending||['arming','recording','paused','finalizing'].includes(journeyPhase)){
     tell('请先结束原声录制，再整理云同步档案。');return;
    }
@@ -1956,6 +1961,7 @@ async function startOrStopRecording(){
     case 'backup-secure':await secureExportBackup();break;
     case 'restore-secure':selectSecureRestore();break;
     case 'prepare-cloud-local':await prepareCloudArchiveLocally();break;
+    case 'restore-cloud':await restoreFromPrivateCloud();break;
     case 'save':saveEntry();break;
     case 'finalize-insight':finalizeInsight();break;
     case 'light-focus':if(draft.insightRecord){focusLight=b.dataset.light;focusRelationId=null;render()}break;
