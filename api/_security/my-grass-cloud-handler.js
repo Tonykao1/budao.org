@@ -9,12 +9,12 @@ const sessionStore=require('./pasture-auth-store');
 const cardStore=require('./pasture-card-store');
 
 // Deny all cloud reads/writes unless production, regional and legal gates are explicitly set.
-async function authenticatedOwner(request){
- const token=sessionDomain.readCookie(request);
+async function authenticatedOwner(request,{auth=sessionDomain,sessions=sessionStore,cards=cardStore}={}){
+ const token=auth.readCookie(request);
  if(!token)return null;
- const result=await sessionStore.sessionByTokenHash(sessionDomain.tokenHash(token));
+ const result=await sessions.sessionByTokenHash(auth.tokenHash(token));
  if(!result||result.user.status!=='ACTIVE')return null;
- const card=await cardStore.cardForUser(result.user.id);
+ const card=await cards.cardForUser(result.user.id);
  if(card?.status!=='ACTIVATED')return null;
  return result.user.id;
 }
