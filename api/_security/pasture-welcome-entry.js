@@ -12,8 +12,8 @@ const RECORD_SQL=`WITH changed AS (
  OR pasture_mail_preferences.consent_version IS DISTINCT FROM EXCLUDED.consent_version
  RETURNING user_id,subscribed,consent_version,changed_at,consent_event_id
 ), recorded AS (
- INSERT INTO pasture_mail_consent_events(id,user_id,subscribed,consent_version,created_at)
- SELECT consent_event_id,user_id,subscribed,consent_version,changed_at FROM changed RETURNING id
+ INSERT INTO pasture_mail_consent_events(id,user_id,subscribed,consent_version,created_at,notice_source)
+ SELECT consent_event_id,user_id,subscribed,consent_version,changed_at,'mail-entry-v2' FROM changed RETURNING id
 ), cancelled AS (
  UPDATE pasture_letter_outbox o SET state='CANCELLED' FROM changed c
  WHERE o.user_id=c.user_id AND o.letter_key='welcome-v1' AND NOT c.subscribed
@@ -25,7 +25,7 @@ const QUEUE_SQL=`INSERT INTO pasture_letter_outbox(user_id,letter_key,consent_ev
  JOIN pasture_mail_consent_events e ON e.id=p.consent_event_id AND e.user_id=u.id
  WHERE u.id=$1::uuid AND u.status='ACTIVE' AND p.subscribed AND e.subscribed
  AND p.consent_version=$2 AND e.consent_version=$2
- ON CONFLICT(user_id,letter_key) DO UPDATE SET consent_event_id=EXCLUDED.consent_event_id,state='QUEUED',created_at=now()
+ ON CONFLICT(user_id,letter_key) DO UPDATE SET consent_event_id=EXCLUDED.consent_event_id,welcome_permission_id=NULL,state='QUEUED',created_at=now()
  WHERE pasture_letter_outbox.state IN ('QUEUED','CANCELLED') AND pasture_letter_outbox.claimed_at IS NULL
  AND pasture_letter_outbox.consent_event_id IS DISTINCT FROM EXCLUDED.consent_event_id RETURNING id`;
 async function recordEntry(userId,body,{env=process.env,q}={}){
