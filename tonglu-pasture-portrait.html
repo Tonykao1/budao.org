@@ -16,6 +16,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;image-renderi
 <canvas id="pasture" aria-label="牧场"></canvas>
 <script src="/pasture-sky-engine.js"></script>
 <script src="/pasture-sun-moon-track.js"></script>
+<script src="/pasture-location.js?v=20261202solar1"></script>
 <script src="/pasture-nature-events.js"></script>
 <script src="/pasture-praise-render.js?v=20261128praise41"></script>
 <script>
@@ -577,19 +578,12 @@ async function weatherAt(lat,lon,source){
  const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error('weather');state=build(await r.json(),lat,lon,source);draw();
 }
 const LOCATION_KEY='budao:pasture-location:v1';
-const LOCATION_MAX_AGE=24*60*60*1000;
-function validLocation(v){
- return v&&Number.isFinite(+v.latitude)&&Number.isFinite(+v.longitude)&&Math.abs(+v.latitude)<=90&&Math.abs(+v.longitude)<=180;
-}
+const locationPolicy=window.BudaoPastureLocation;
 function readSavedLocation(){
- try{
-  const v=JSON.parse(localStorage.getItem(LOCATION_KEY)||'null');
-  if(!validLocation(v)||!Number.isFinite(+v.savedAt)||Date.now()-Number(v.savedAt)>LOCATION_MAX_AGE)return null;
-  return{latitude:+v.latitude,longitude:+v.longitude,accuracy:Number(v.accuracy)||null};
- }catch(e){return null}
+  try{return JSON.parse(localStorage.getItem(LOCATION_KEY)||'null')}catch(e){return null}
 }
-function saveLocation(pos){
- try{localStorage.setItem(LOCATION_KEY,JSON.stringify({latitude:+pos.latitude,longitude:+pos.longitude,accuracy:Number(pos.accuracy)||null,savedAt:Date.now()}))}catch(e){}
+function saveLocation(pos,deviceZone){
+  try{localStorage.setItem(LOCATION_KEY,JSON.stringify({latitude:pos.latitude,longitude:pos.longitude,accuracy:Number(pos.accuracy)||null,deviceZone,savedAt:Date.now()}))}catch(e){}
 }
 async function getDeviceLocation(){
  if(!navigator.geolocation)return null;
@@ -605,16 +599,13 @@ async function getDeviceLocation(){
  });
 }
 async function refresh(){
- const device=await getDeviceLocation();
- if(validLocation(device)){
-  saveLocation(device);
-  try{await weatherAt(device.latitude,device.longitude,'device');return}catch(e){}
- }
- const saved=readSavedLocation();
- if(validLocation(saved)){
-  try{await weatherAt(saved.latitude,saved.longitude,'saved');return}catch(e){}
- }
- try{await weatherAt(39.9042,116.4074,'fallback')}catch(_){}
+  const zone=locationPolicy.browserZone();
+  let device=null;
+  try{device=await getDeviceLocation()}catch(e){}
+  if(locationPolicy.valid(device))saveLocation(device,zone);
+  const selected=locationPolicy.choose(device,readSavedLocation(),zone);
+  if(!selected)return; // Unknown location: never fabricate Beijing's sky.
+  try{await weatherAt(selected.latitude,selected.longitude,selected.source)}catch(e){}
 }
 addEventListener('resize',resize,{passive:true});
 resize();
