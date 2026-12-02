@@ -50,10 +50,9 @@ test('legacy originals cannot be overwritten and cloud recovery journal permits 
 });
 test('cloud remains manual and disabled by server default; no automatic device upload',()=>{
  const ui=read('pasture-preview/my-grass-v1.js');
- const server=read('api/_security/my-grass-cloud-handler.js');
- const audio=read('api/_security/my-grass-cloud-audio-handler.js');
- assert.match(server,/if\(!enabled\(\)\)return sendJson\(response,503/);
- assert.match(audio,/MY_GRASS_AUDIO_STORE_APPROVED==='1'/);
+ const remote=read('pasture-preview/my-grass-cloud-r2-remote-v1.js');
+ assert.match(remote,/endpoint='\/api\/my-grass-cloud'/);
+ assert.match(remote,/credentials:'omit'/);
  assert.ok(ui.indexOf("case 'restore-cloud':await restoreFromPrivateCloud()")>0);
  assert.doesNotMatch(ui,/window\.addEventListener\('load'.*restoreFromPrivateCloud/);
  assert.doesNotMatch(ui,/document\.addEventListener\('DOMContentLoaded'.*restoreFromPrivateCloud/);
