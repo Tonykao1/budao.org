@@ -129,6 +129,7 @@ test('real HTTP middleware refuses missing resident card, wrong origin, invalid 
   assert.equal((await x.call(A,'GET','status')).code,401,'unactivated card must not access cloud');
   x.setCard(A,'ACTIVATED');
   assert.equal((await x.call(A,'POST','initVault',{action:'initVault',vault:descriptor},{origin:'https://evil.invalid'})).code,403);
+  assert.equal((await x.call(A,'POST','initVault',{action:'initVault',vault:descriptor},{origin:'http://budao.org'})).code,403,'same host over HTTP must not pass cookie CSRF gate');
   assert.equal((await x.call(A,'POST','initVault',{action:'initVault',vault:descriptor},{contentType:'text/plain'})).code,415);
   assert.equal((await x.call(A,'POST','initVault',{action:'initVault',vault:descriptor})).code,201);
   assert.equal((await x.call(A,'POST','commit',{action:'commit',expectedRevision:0,recordId:'bad'})).code,400);
