@@ -8,6 +8,11 @@ const Store=require('../api/_security/my-grass-cloud-store.js')._test;
 const Auth=require('../api/_security/pasture-auth-domain.js');
 const GUARD='BUDAO_MYGRASS_QA_SYNTHETIC_ONLY_20261202';
 const SECRET='safe synthetic QA session secret without any resident identity 2026';
+test('gated Preview must exercise live isolated Neon QA, never silently skip',{skip:process.env.MY_GRASS_QA_REQUIRED!=='1'},()=>{
+ assert.ok(process.env.MY_GRASS_QA_DATABASE_URL,'the QA database URL is mandatory for this isolated branch deployment');
+ assert.notEqual(process.env.VERCEL_ENV,'production','never run QA writes during production build');
+});
+
 const response=()=>({code:0,body:null,headers:{},setHeader(k,v){this.headers[k.toLowerCase()]=v},
  status(n){this.code=n;return this},json(v){this.body=v;return this}});
 const request=({method='GET',action='status',params={},body={},cookie='',origin='https://budao.org'}={})=>({
@@ -48,6 +53,7 @@ test('real isolated Neon QA API and production SQL, synthetic identities only',{
   VALUES(${owner}::uuid,'ACTIVE'),(${other}::uuid,'ACTIVE')`;
  assert.equal((await call({})).body.vault,null);
  assert.equal((await call({cookie:''})).code,401);
+ assert.equal((await call({method:'POST',body:{action:'initVault',vault:{}} ,origin:'https://not-budao.invalid'})).code,403);
  const {key,descriptor}=await Cloud.createVault({owner,passphrase:'synthetic-'+crypto.randomUUID()+'-long-passphrase'});
  assert.equal((await call({method:'POST',body:{action:'initVault',vault:descriptor}})).code,201);
  assert.equal((await call({method:'POST',body:{action:'initVault',vault:descriptor}})).code,409);
@@ -55,6 +61,7 @@ test('real isolated Neon QA API and production SQL, synthetic identities only',{
  const sealed=await Cloud.sealRecord({owner,key,id:recordId,kind:'folio',data});
  assert.equal((await call({method:'POST',body:{action:'commit',expectedRevision:0,...sealed}})).code,200);
  assert.equal((await call({method:'POST',body:{action:'commit',expectedRevision:0,...sealed}})).code,409);
+ assert.equal((await call({method:'POST',body:{action:'commit',expectedRevision:6,...sealed}})).code,409);
  const fetched=await call({action:'get',params:{recordId}});
  assert.equal(fetched.code,200);
  assert.deepEqual(await Cloud.openRecord({owner,key,record:fetched.body.record}),data);
