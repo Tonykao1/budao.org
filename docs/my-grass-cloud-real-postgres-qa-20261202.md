@@ -20,6 +20,7 @@
 5. Reserved exactly 40 MiB of synthetic metadata for one owner's encrypted audio; a further 17-byte part was rejected with SQLSTATE `23514` and `my_grass_audio_owner_quota`. Existing 20 metadata rows and the original 40 MiB reservation were preserved.
 6. Seeded the monthly signed-operation counter at 99,999. One final reservation returned 100,000; the following reservation returned no row; the counter stayed at 100,000.
 7. Reapplied **both original migrations** (all 12 statements) to the same QA database. They completed again. All 256 records, 20 audio parts, the operations counter and both quota triggers remained intact.
+8. Exercised revision compare-and-swap and owner isolation on the real QA database: an obsolete revision returned no updated rows; the wrong owner returned no updated rows; the current revision updated from 1→2; a tombstone updated to revision 3; a later stale update and attempted re-insert both returned no rows. Existing tombstone protection remained intact.
 
 ## Separate build and static checks
 
