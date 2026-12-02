@@ -85,8 +85,9 @@ async function verifyCode(request,response,body){
   const token=domain.createSessionToken(),expiresAt=new Date(Date.now()+domain.SESSION_TTL_SECONDS*1000),ua=String(request.headers?.['user-agent']||'').slice(0,180);
   await store.createSession(user.id,domain.tokenHash(token),expiresAt,ua);
   const sheep=await store.sheepForUser(user.id);
+  const welcomePreference=await require('./pasture-welcome-entry').recordEntry(user.id,body);
   response.setHeader('Set-Cookie',domain.serializeSessionCookie(token,process.env.NODE_ENV!=='test'));
-  return sendJson(response,200,{ok:true,user:domain.publicUser(user,sheep),needsSheep:!sheep});
+  return sendJson(response,200,{ok:true,user:domain.publicUser(user,sheep),needsSheep:!sheep,welcomePreference});
 }
 async function saveSheep(request,response,body){
   const resident=await authenticatedResident(request,true);
