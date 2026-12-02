@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>我的牧草｜原声读经真实设备验收</title>
+<style>
+:root{color-scheme:light;--ink:#453a2b;--sub:#786954;--line:#d8cdbb;--warm:#f8f3e9}
+*{box-sizing:border-box}body{margin:0;background:#fcfaf6;color:var(--ink);font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+main{max-width:940px;padding:24px 16px 48px;margin:auto}
+h1{font:600 31px/1.4 STKaiti,KaiTi,serif;margin:2px 0 10px}h2{font-size:18px;margin:4px 0 10px}h3{font-size:15px;margin:0}
+p{margin:7px 0 12px}.small{font-size:12px;color:var(--sub)}
+section{padding:18px;margin:13px 0;background:#fff;border:1px solid var(--line);border-radius:9px}
+header{background:var(--warm);padding:18px;border-radius:10px;border:1px solid #ddccb2}
+button,a.link{border:1px solid #967d58;color:#533e27;background:#f7eedb;border-radius:6px;padding:9px 13px;min-height:40px;font:inherit;cursor:pointer}
+button[disabled]{opacity:.52;cursor:not-allowed}button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid #937442;outline-offset:3px}
+button.primary{background:#665032;color:white}.toolbar{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
+.toolbar>*{flex:0 1 auto}a.link{display:inline-block;text-decoration:none}
+audio{max-width:100%;width:370px;margin-top:6px}ol{margin:6px 0 0;padding-left:21px}
+.status{border-left:4px solid #c8ae79;padding:7px 10px;margin:9px 0;background:#faf6ee;font-size:13px;white-space:pre-wrap}
+.status.pass{border-color:#6c9d74}.status.fail{border-color:#b25b50}.status.pending{border-color:#a28b68}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{border:1px solid var(--line);padding:12px;border-radius:7px;min-width:0}
+label{font-weight:600}select{font:inherit;min-height:38px;border:1px solid #b7a88e;background:#fff;padding:5px 8px;border-radius:5px}
+textarea{width:100%;min-height:210px;padding:11px;border:1px solid var(--line);border-radius:6px;font:12px/1.5 monospace}
+@media(max-width:680px){.grid{grid-template-columns:1fr}h1{font-size:25px}section{padding:12px}.toolbar button{flex:1}}
+</style>
+</head>
+<body><main>
+<header>
+<p class="small">第一阶段专项验收 · 真实设备 · 不对外发表</p>
+<h1>原声读经工作站｜音频设备验收</h1>
+<p>此页只测试你当前设备的麦克风、扬声器、浏览器音频处理与本机保存。<strong>不上传、不分享、不自动发表任何录音。</strong> 请只读一小段不含私人信息的测试文字；测试结束后可一键清除本机测试音频。</p>
+<p class="small">运行此页面不会自动证明「我的牧草」工作站完整通过：主工作站的逐节定位、暂停与重录、DSP实际交互及古卷绑定，需要在原页面另行确认。</p>
+<div class="toolbar"><a class="link" href="/pasture-preview/" target="_blank" rel="noopener noreferrer">打开真正的工作站进行逐节操作</a></div>
+</header>
+
+<section>
+<h2>01 · 浏览器与音频环境</h2>
+<p id="capabilities" class="status pending" role="status">检测中……</p>
+</section>
+
+<section>
+<h2>02 · 实际麦克风录音</h2>
+<p>连接你的真实麦克风，选择录音。朗读任何不含隐私的短句约5至8秒，然后点击停止。停止后会生成一段仅在浏览器中的音频并显示峰值及格式。</p>
+<div class="toolbar">
+<button type="button" id="start" class="primary">开始实际麦克风测试</button>
+<button type="button" id="stop" disabled>停止并保存本机测试原声</button>
+<button type="button" id="delete" disabled>清除本机测试音频</button>
+</div>
+<div id="captureStatus" class="status pending" role="status" aria-live="polite">尚未录音</div>
+<p><strong>原声回听</strong></p>
+<audio id="original" controls preload="metadata" aria-label="本次设备录音原声回听"></audio>
+<p class="small">原声由当前浏览器 MediaRecorder 生成。能播放不代表扬声器音质已验收，请实际戴耳机或听扬声器确认。</p>
+<label for="speakerJudgement">我实际听到的原声：</label>
+<select id="speakerJudgement">
+<option value="untested">尚未试听</option>
+<option value="pass">声音清楚、可辨认</option>
+<option value="fail">无声音／破音／有明显问题</option>
+</select>
+</section>
+
+<section>
+<h2>03 · 原始音频本机存储与恢复</h2>
+<p>此项使用独立的浏览器 IndexedDB 测试库，不访问私人古卷。保存后重新读取音频并比较 SHA-256，确保字节未被改变。刷新页面后还能检查是否仍可找回。</p>
+<p id="storageStatus" class="status pending" role="status">尚无可核验的本机原声</p>
+</section>
+
+<section>
+<h2>04 · 四合一DSP真实执行</h2>
+<p>这里调用与项目相同的 <code>MyGrassAudioRender.render</code>，从刚才的原声生成最多五段短暂的试听副本：原声旁路、降噪、EQ、压缩、混响。测试结束前仅存于页面内存，不会改变已保存的母本。</p>
+<div class="toolbar"><button id="dsp" type="button" disabled>运行四项DSP音频处理</button></div>
+<p id="dspStatus" class="status pending" role="status">尚未生成试听副本</p>
+<div id="dspGrid" class="grid" aria-label="DSP试听结果"></div>
+<p class="small">自动程序可验证处理成功、编码格式与母本没有被覆盖；你仍需实际试听每一种效果是否自然。自动通过不能代替听感验收。</p>
+</section>
+
+<section>
+<h2>05 · 真实工作站手动核验</h2>
+<p>返回实际「我的牧草」的右页工作站，以一节经文做完整操作。以下项目必须由你听见、看见并确认，不能由本页模拟成通过。</p>
+<div class="grid" id="manual">
+<div class="tile"><label for="actualJourney">逐节时间线、结束与领受</label><p class="small">一节起录，结束后经节与音频时长匹配，成功归档后可以进入「领」。</p><select id="actualJourney"><option value="untested">未验证</option><option value="pass">实际通过</option><option value="fail">失败</option></select></div>
+<div class="tile"><label for="actualRetake">重录与母本保护</label><p class="small">检查重新录制时旧原声不被提前删除，并验证是否支持只替换某节。</p><select id="actualRetake"><option value="untested">未验证</option><option value="pass">实际通过</option><option value="partial">只支持重新录整段</option><option value="fail">失败</option></select></div>
+<div class="tile"><label for="actualDsp">工作站2U DSP 实际试听</label><p class="small">在工作站旋钮及ON/OFF按钮切换降噪、EQ、压缩、混响，确认能听出正确变化。</p><select id="actualDsp"><option value="untested">未验证</option><option value="pass">实际通过</option><option value="fail">失败</option></select></div>
+<div class="tile"><label for="actualRestore">原声归档后再打开</label><p class="small">刷新、退出并重新登录后能否回听同一原声。跨设备恢复单独阻断验收。</p><select id="actualRestore"><option value="untested">未验证</option><option value="pass">当前设备实际通过</option><option value="fail">失败</option></select></div>
+</div>
+</section>
+
+<section>
+<h2>06 · 输出专项验收结果</h2>
+<p>报告仅包含测试项目状态及音频格式、时长、字节数和哈希是否匹配，不含录音文件、经文、领受、邮箱、设备标识或个人资料。</p>
+<div class="toolbar"><button type="button" id="copy">复制验收记录</button><button type="button" id="refreshReport">重新生成摘要</button></div>
+<textarea id="report" aria-label="音频专项验收报告" readonly></textarea>
+<p class="small">没有完成实体录音和耳机／扬声器试听的项目一律标记「未验收」。这张报告也不会自动将整站标记为上线通过。</p>
+</section>
+</main>
+<script src="/pasture-preview/my-grass-audio-render-v1.js"></script>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id),DB_NAME='mygrass-audio-device-acceptance-v1',KEY='qa-last-original';
+const tests={environment:'untested',recording:'untested',speaker:'untested',storage:'untested',reopen:'untested',
+ dspDenoise:'untested',dspEq:'untested',dspComp:'untested',dspReverb:'untested',master:'untested'};
+let originalBlob=null,stream=null,recorder=null,parts=[],context=null,analyser=null,ticker=null,peak=0,recordStarted=0,
+ micURL=null,renderURLs=[],dspBusy=false;
+const display=(id,text,state='pending')=>{const node=$(id);node.textContent=text;node.className='status '+state};
+const errorText=e=>String(e?.message||e||'未知错误').slice(0,180);
+function audioContext(){const A=window.AudioContext||window.webkitAudioContext;return A?new A():null}
+function supported(){
+ const secure=window.isSecureContext,media=!!navigator.mediaDevices?.getUserMedia,
+ record=typeof window.MediaRecorder==='function',context=!!(window.AudioContext||window.webkitAudioContext),
+ offline=!!(window.OfflineAudioContext||window.webkitOfflineAudioContext),
+ database=!!window.indexedDB,crypto=!!window.crypto?.subtle,renderer=!!window.MyGrassAudioRender?.render;
+ const all=secure&&media&&record&&context&&offline&&database&&crypto&&renderer;
+ tests.environment=all?'pass':'fail';
+ display('capabilities','HTTPS安全上下文 '+(secure?'通过':'不可用')+' · 麦克风 '+(media?'可请求':'不支持')+
+  ' · MediaRecorder '+(record?'支持':'不支持')+' · Web Audio '+(context&&offline?'支持':'不完整')+
+  ' · IndexedDB '+(database?'支持':'不支持')+' · SHA-256 '+(crypto?'支持':'不支持')+
+  ' · 项目DSP '+(renderer?'已加载':'无法加载'),all?'pass':'fail');
+ return all;
+}
+function openDB(){
+ return new Promise((resolve,reject)=>{
+  if(!window.indexedDB)return reject(Error('浏览器不支持 IndexedDB'));
+  const req=indexedDB.open(DB_NAME,1);
+  req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('audio'))req.result.createObjectStore('audio',{keyPath:'id'})};
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||Error('数据库开启失败'));
+ });
+}
+async function dbWrite(record){
+ const db=await openDB();
+ try{
+  await new Promise((resolve,reject)=>{const tx=db.transaction('audio','readwrite');
+   tx.objectStore('audio').put(record);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)});
+ }finally{db.close()}
+}
+async function dbRead(){
+ const db=await openDB();
+ try{return await new Promise((resolve,reject)=>{const req=db.transaction('audio','readonly').objectStore('audio').get(KEY);
+  req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)})}finally{db.close()}
+}
+async function dbDelete(){
+ const db=await openDB();
+ try{await new Promise((resolve,reject)=>{const tx=db.transaction('audio','readwrite');
+  tx.objectStore('audio').delete(KEY);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})}
+ finally{db.close()}
+}
+async function sha(blob){
+ const data=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+ return [...new Uint8Array(data)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+function setOriginal(blob){
+ if(micURL)URL.revokeObjectURL(micURL);
+ originalBlob=blob;micURL=null;
+ if(!blob){
+  $('original').removeAttribute('src');$('original').load();
+  $('dsp').disabled=true;$('delete').disabled=true;return;
+ }
+ micURL=URL.createObjectURL(blob);$('original').src=micURL;
+ $('dsp').disabled=false;$('delete').disabled=false;
+}
+function cleanupCapture(){
+ if(ticker){clearInterval(ticker);ticker=null}
+ if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+ if(context){context.close().catch(()=>{});context=null}
+ analyser=null;$('start').disabled=false;$('stop').disabled=true;recorder=null;
+}
+function sampleMeter(){
+ if(!analyser)return;
+ const samples=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(samples);
+ let sum=0;for(const x of samples)sum+=x*x;
+ const rms=Math.sqrt(sum/samples.length);peak=Math.max(peak,rms);
+ display('captureStatus','正在录音，请读5至8秒后停止。实时 RMS '+rms.toFixed(3)+'，最高 RMS '+peak.toFixed(3));
+}
+async function start(){
+ if(!supported())return;
+ try{
+  $('start').disabled=true;parts=[];peak=0;
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false},video:false});
+  context=audioContext();
+  if(context){const source=context.createMediaStreamSource(stream);analyser=context.createAnalyser();analyser.fftSize=2048;source.connect(analyser);ticker=setInterval(sampleMeter,180)}
+  const types=['audio/webm;codecs=opus','audio/mp4','audio/webm','audio/ogg;codecs=opus'];
+  const mime=types.find(t=>MediaRecorder.isTypeSupported?.(t));
+  recorder=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
+  recorder.ondataavailable=e=>{if(e.data?.size)parts.push(e.data)};
+  recorder.onerror=e=>{tests.recording='fail';display('captureStatus','录音器发生错误：'+errorText(e.error),'fail');cleanupCapture();report()};
+  recorder.onstop=finished;
+  recordStarted=performance.now();recorder.start(250);$('stop').disabled=false;
+  display('captureStatus','正在真实采集麦克风，请读一小段话，再点击停止。');
+ }catch(e){tests.recording='fail';display('captureStatus','麦克风不可用或拒绝授权：'+errorText(e),'fail');cleanupCapture();report()}
+}
+async function finished(){
+ const elapsed=Math.round(performance.now()-recordStarted);
+ const blob=new Blob(parts,{type:recorder?.mimeType||parts[0]?.type||'application/octet-stream'});
+ cleanupCapture();
+ if(elapsed<1500||blob.size<500){
+  tests.recording='fail';display('captureStatus','未获得足够的真实音频：'+elapsed+'ms / '+blob.size+'字节。请重新录制。','fail');report();return;
+ }
+ try{
+  const checksum=await sha(blob);
+  setOriginal(blob);
+  tests.recording='pass';tests.reopen='untested';
+  for(const kind of ['dspDenoise','dspEq','dspComp','dspReverb'])tests[kind]='untested';
+  renderURLs.forEach(url=>URL.revokeObjectURL(url));renderURLs=[];$('dspGrid').replaceChildren();
+  tests.speaker='untested';$('speakerJudgement').value='untested';
+  display('captureStatus','本机实际录音成功。录制时长 '+(elapsed/1000).toFixed(1)+' 秒 · '+blob.size+' 字节 · '+blob.type+
+   ' · 最高RMS '+peak.toFixed(3)+(peak<.005?'（几乎静音；如测试出声朗读，请检查输入设备）':''),'pass');
+  await dbWrite({id:KEY,blob,sha256:checksum,bytes:blob.size,
+   recordedWithMediaRecorder:true,captureDurationMs:elapsed,peakRms:peak,
+   createdAt:new Date().toISOString()});
+  const recovered=await dbRead(),same=!!recovered&&recovered.sha256===checksum&&
+   recovered.blob.size===blob.size&&await sha(recovered.blob)===checksum;
+  tests.storage=same?'pass':'fail';tests.master=same?'pass':'fail';
+  display('storageStatus',same?
+   '原声已写入独立 IndexedDB，并重新读取验证 SHA-256 一致；原始录音字节未改变。请刷新此页再次确认恢复。':
+   '本机保存后校验失败，不能通过。',same?'pass':'fail');
+ }catch(e){
+  tests.storage='fail';display('storageStatus','本机保存失败：'+errorText(e),'fail');
+ }
+ report();
+}
+async function restore(){
+ try{
+  const saved=await dbRead();if(!saved){display('storageStatus','尚无测试音频，请录制后再刷新');return}
+  const intact=await sha(saved.blob)===saved.sha256&&saved.blob.size===saved.bytes;
+  if(!intact)throw Error('重新打开后音频字节不匹配');
+  setOriginal(saved.blob);tests.reopen='pass';tests.storage='pass';tests.master='pass';
+  // The audio is a previously captured real microphone result (not a fixture);
+  // the user must still listen again after a refresh.
+  tests.recording=saved.recordedWithMediaRecorder===true&&saved.captureDurationMs>=1500?'pass':'untested';
+  display('storageStatus','已从本机 IndexedDB 找回测试音频，格式 '+saved.blob.type+
+   ' · '+saved.bytes+' 字节；SHA-256 与原记录一致（请点击原声回放实际试听）。','pass');
+ }catch(e){tests.reopen='fail';display('storageStatus','本机恢复失败：'+errorText(e),'fail')}
+ report();
+}
+async function renderDsp(){
+ if(!originalBlob||dspBusy)return;
+ if(!window.MyGrassAudioRender?.render){display('dspStatus','DSP脚本未加载','fail');return}
+ const baseline={denoise:false,eqEnabled:false,compEnabled:false,reverbEnabled:false};
+ const variants=[
+  ['旁路',baseline,null],
+  ['降噪',{...baseline,denoise:true,denoiseStrength:75},'dspDenoise'],
+  ['EQ',{...baseline,eqEnabled:true,eq:{low:5,mid:-5,high:6}},'dspEq'],
+  ['压缩',{...baseline,compEnabled:true,comp:{threshold:-30,ratio:5}},'dspComp'],
+  ['混响',{...baseline,reverbEnabled:true,reverb:{mix:35,room:80}},'dspReverb']
+ ];
+ dspBusy=true;$('dsp').disabled=true;$('dspGrid').replaceChildren();
+ renderURLs.forEach(url=>URL.revokeObjectURL(url));renderURLs=[];
+ const rawBefore=await sha(originalBlob);
+ let baseHash='',ok=0;
+ for(const [label,settings,key] of variants){
+  display('dspStatus','正在处理 '+label+'…');
+  try{
+   const processed=await window.MyGrassAudioRender.render(originalBlob,settings,window);
+   const bytes=await processed.arrayBuffer(),v=new DataView(bytes);
+   if(processed.type!=='audio/wav'||v.byteLength<=44||v.getUint32(24,true)!==16000||
+       v.getUint16(22,true)!==1||v.getUint16(34,true)!==16)
+    throw Error('WAV格式或采样率不符合16kHz单声道16bit');
+   const digest=await sha(processed);if(!key)baseHash=digest;
+   const different=!key||baseHash!==digest;
+   if(key)tests[key]=different?'pass':'fail';
+   const card=document.createElement('div');card.className='tile';
+   const title=document.createElement('h3');title.textContent=label+(different?' · 已生成':' · 与旁路一致，需检查');card.append(title);
+   const player=document.createElement('audio');player.controls=true;player.preload='metadata';player.setAttribute('aria-label',label+'试听');
+   const url=URL.createObjectURL(processed);renderURLs.push(url);player.src=url;card.append(player);$('dspGrid').append(card);
+   ok+=1;
+  }catch(e){if(key)tests[key]='fail';
+   const card=document.createElement('div');card.className='tile';card.textContent=label+'：'+errorText(e);$('dspGrid').append(card)}
+ }
+ const masterSame=rawBefore===await sha(originalBlob);tests.master=masterSame?'pass':'fail';
+ display('dspStatus','处理完成：'+ok+'/5 条试验副本可回听；原声 SHA-256 '+(masterSame?'不变':'发生变化，请停止使用')+
+  '。四项自动信号检查不能代替耳机/扬声器主观试听。',ok===5&&masterSame?'pass':'fail');
+ dspBusy=false;$('dsp').disabled=false;report();
+}
+function report(){
+ tests.speaker=$('speakerJudgement').value;
+ const label={pass:'通过',fail:'失败',untested:'未验收',partial:'部分通过'};
+ const items=[
+  ['音频浏览器环境','environment'],['实际麦克风录音','recording'],
+  ['原声主观回听','speaker'],['IndexedDB保存校验','storage'],['刷新后本机恢复','reopen'],
+  ['项目降噪处理','dspDenoise'],['项目EQ处理','dspEq'],['项目动态压缩','dspComp'],
+  ['项目空间混响','dspReverb'],['原声字节不变','master']
+ ];
+ let lines=['我的牧草｜原声读经真实设备专项验收（本人设备页面生成）',
+  '注意：本报告不证明已经验收工作站逐节重录或跨设备云端恢复。',
+  ...items.map(([name,id])=>name+'：'+label[tests[id]])];
+ for(const [name,id] of [['工作站逐节读经/领受','actualJourney'],
+  ['工作站重录/母本保护','actualRetake'],['工作站2U DSP试听','actualDsp'],['工作站本机原声恢复','actualRestore']])
+  lines.push(name+'：'+(label[$(id).value]||'未验收'));
+ const critical=['environment','recording','speaker','storage','reopen','dspDenoise','dspEq','dspComp','dspReverb','master'];
+ const verified=critical.every(id=>tests[id]==='pass')&&
+  ['actualJourney','actualRetake','actualDsp','actualRestore'].every(id=>$(id).value==='pass');
+ lines.push('本机音频专项结果：'+(verified?'上述项目已勾选通过；仍需审核实测证据':'尚未全部通过，不能宣布真实设备验收完成'));
+ lines.push('跨设备私人原声恢复：尚未实现；仍阻断第一阶段正式上线');
+ $('report').value=lines.join('\n');
+}
+$('start').addEventListener('click',start);
+$('stop').addEventListener('click',()=>{if(recorder?.state==='recording')recorder.stop()});
+$('dsp').addEventListener('click',renderDsp);
+$('speakerJudgement').addEventListener('change',report);
+for(const id of ['actualJourney','actualRetake','actualDsp','actualRestore'])$(id).addEventListener('change',report);
+$('refreshReport').addEventListener('click',report);
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('report').value);$('copy').textContent='已复制'}
+ catch(_){$('report').focus();$('report').select();$('copy').textContent='请选择文字复制'}});
+$('delete').addEventListener('click',async()=>{
+ try{if(recorder?.state==='recording')recorder.stop();await dbDelete();setOriginal(null);
+  renderURLs.forEach(url=>URL.revokeObjectURL(url));renderURLs=[];$('dspGrid').replaceChildren();
+  for(const k of Object.keys(tests))if(!['environment'].includes(k))tests[k]='untested';
+  $('original').removeAttribute('src');$('original').load();$('dsp').disabled=true;$('delete').disabled=true;
+  display('storageStatus','本机测试音频已清除；不影响「我的牧草」私人古卷。','pass');report();
+ }catch(e){display('storageStatus','无法清除本机测试音频：'+errorText(e),'fail')}
+});
+supported();restore();
+})();
+</script>
+</body></html>
