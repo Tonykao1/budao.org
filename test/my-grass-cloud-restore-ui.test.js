@@ -31,6 +31,9 @@ test('manual cloud restore UI is guarded by existing resident entitlement and ex
  assert.match(ui,/await Store\.stage\(\{scope:originalScope/);
  assert.match(ui,/await Store\.verifyJournal\(\{scope:originalScope/);
  assert.match(ui,/await Store\.clearJournal\(\{scope:originalScope/);
+ assert.match(ui,/emitJourneyState\(\);\n    clearPlayer\(\)/);
+ assert.match(ui,/if\(cloudRestoreBusy&&b\?\.dataset\?\.action!=='restore-cloud'\)/);
+ assert.match(ui,/cloudRestoreBusy\|\|cloudPrepareBusy\?'disabled'/);
  assert.match(ui,/if\(guard\(\)!==owner\)/);
  assert.doesNotMatch(ui,/window\.prompt\(/);
 });
