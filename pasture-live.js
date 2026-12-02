@@ -53,8 +53,49 @@ async function ensureMakerModules(){
 }
 function loadCoreScript(d,id,src,ready,next){if(ready()){next();return}const existing=d.getElementById(id);if(existing){existing.addEventListener('load',next,{once:true});return}const s=d.createElement('script');s.id=id;s.src=src;s.onload=next;d.body.appendChild(s)}
 function ensureCoreEngine(){try{const d=core.contentDocument;if(!d)return;coreEngineReady=!!core.contentWindow.__tongluResidentEngineV1;if(coreEngineReady){sendResidentToCore(pendingArrival);refreshArrivalReplayControl();return}loadCoreScript(d,'pastureSheepDnaScript','/pasture-sheep-dna.js',()=>!!core.contentWindow.PastureSheepDNA,()=>{loadCoreScript(d,'pastureSheepRendererScript','/pasture-sheep-renderer.js',()=>!!core.contentWindow.PastureSheepRenderer,()=>{loadCoreScript(d,'pastureResidentCoreScript','/pasture-resident-core.js',()=>!!core.contentWindow.__tongluResidentEngineV1,()=>{coreEngineReady=true;sendResidentToCore(pendingArrival);refreshArrivalReplayControl()})})})}catch(_){}}
-function applyResident(arrival=false){hideLayer();skyZone.hidden=false;updateResidentUi();refreshArrivalReplayControl();pendingArrival=!!arrival;ensureCoreEngine();sendResidentToCore(arrival);if(arrival)showToast('你已经进入羊群')}
+function applyResident(arrival=false){hideLayer();skyZone.hidden=false;updateResidentUi();refreshArrivalReplayControl();pendingArrival=!!arrival;ensureCoreEngine();sendResidentToCore(arrival);if(arrival)showToast('你已经进入羊群');if(!wantsMakerReview()&&!wantsArrivalReview())void checkReturnGreeting()}
 
+let greetingCheckedFor=null,greetingPending=false;
+const GREETING_API=API+'?returnGreeting=1';
+async function greetingRequest(payload){
+ const opts={method:payload?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'}};
+ if(payload)opts.body=JSON.stringify(payload);
+ const r=await fetch(GREETING_API,opts),data=await r.json();
+ if(!r.ok||!data.ok)throw Error('unavailable');
+ return data;
+}
+async function checkReturnGreeting(){
+ const id=resident?.id;
+ if(!id||greetingPending||greetingCheckedFor===id||!layer.hidden)return;
+ greetingPending=true;
+ try{
+  const data=await greetingRequest();
+  if(resident?.id!==id||!layer.hidden)return;
+  greetingCheckedFor=id;
+  if(data.eligible===true&&data.noticeVersion==='return-greeting-v1')showReturnGreeting(id);
+ }catch(_){/* An unavailable optional invitation must never obstruct entry. */}
+ finally{greetingPending=false}
+}
+function showReturnGreeting(id){
+ resetCard();showLayer();title.textContent='从此，不止于相遇。';copy.textContent='很高兴，你已经是这片原野的一员。';
+ body.innerHTML='<div class="resident-fields"><p style="font-size:14px;line-height:1.7">我们希望偶尔给你写一封信，分享牧场的新事，也邀请你从屏幕走向真实的同行。</p><p style="font-size:12px;line-height:1.6">同意后，你将收到牧场管家的欢迎信、功能更新、步道书信及同行邀请。来去自由，同行随心。你可以随时退订。</p></div><div class="resident-actions"><button id="returnGreetingYes">好，期待你的来信</button><button id="returnGreetingNo" class="secondary">暂时不用</button></div>';
+ const yes=document.getElementById('returnGreetingYes'),no=document.getElementById('returnGreetingNo');
+ let busy=false;
+ const choose=async accepted=>{
+  if(busy||resident?.id!==id)return;
+  busy=true;yes.disabled=no.disabled=true;
+  try{
+   const result=await greetingRequest({accepted,noticeVersion:'return-greeting-v1'});
+   if(resident?.id!==id)return;
+   hideLayer();
+   if(result.recorded&&accepted&&result.queued)showToast('下一程，见。');
+  }catch(_){
+   // Never trap a resident behind an optional invitation.
+   if(resident?.id===id){hideLayer();showToast('来信偏好暂未保存，下次再试。')}
+  }finally{busy=false;yes.disabled=no.disabled=false}
+ };
+ yes.onclick=()=>choose(true);no.onclick=()=>choose(false);
+}
 let welcomeEntryRequested=null;
 function showEmail(){welcomeEntryRequested=null;resetCard();showLayer();title.textContent='进入牧场';copy.textContent='留下一个可以找到你的邮箱。从此，我们不止于一次相遇。';body.innerHTML='<div class="resident-fields"><input id="residentEmail" type="email" inputmode="email" autocomplete="email" placeholder="你的邮箱"><p style="font-size:13px;line-height:1.5">确认后，你将收到牧场管家的欢迎信及后续牧场来信（功能更新、步道书信及同行邀请）。你可以随时退订。</p></div><div class="resident-actions"><button id="sendCode">同意接收来信并发送验证码</button><button id="sendCodeOnly" class="secondary">仅验证邮箱，不接收来信</button></div>';const input=document.getElementById('residentEmail');if(emailDraft)input.value=emailDraft;const send=async (e,subscribe)=>{const btn=e.currentTarget;emailDraft=input.value.trim();welcomeEntryRequested=subscribe;const alternate=document.getElementById(subscribe?'sendCodeOnly':'sendCode');alternate.disabled=true;setBusy(btn,true);error.textContent='';try{await request({action:'requestCode',email:emailDraft});showCode()}catch(err){showError(err.reason)}finally{setBusy(btn,false);alternate.disabled=false}};document.getElementById('sendCode').onclick=e=>send(e,true);document.getElementById('sendCodeOnly').onclick=e=>send(e,false)}
 function showCode(){resetCard();showLayer();title.textContent='查收邮件';copy.textContent='验证码已经发送到 '+emailDraft+'。输入 6 位数字，就能继续进入牧场。';body.innerHTML='<div class="resident-fields"><input id="residentCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 位验证码"></div><div class="resident-actions"><button id="verifyCode">进入牧场</button><button id="changeEmail" class="secondary">换邮箱</button></div>';document.getElementById('changeEmail').onclick=showEmail;document.getElementById('verifyCode').onclick=async e=>{const btn=e.currentTarget,code=document.getElementById('residentCode').value.trim();setBusy(btn,true);error.textContent='';try{const data=await request({action:'verifyCode',email:emailDraft,code,welcomeRequested:welcomeEntryRequested,welcomeNoticeVersion:'mail-entry-v2'});resident=data.user;arrivalReviewEligible=!!resident?.sheep;if(data.needsSheep||!resident?.sheep)showMaker(false);else if(wantsMakerReview())showMaker(true);else if(wantsAutoArrivalPreview())applyResident(true);else applyResident(false);if(['UNAVAILABLE','DISABLED'].includes(data.welcomePreference))showToast('已进入牧场，来信偏好暂未保存。')}catch(err){showError(err.reason)}finally{setBusy(btn,false)}}}
