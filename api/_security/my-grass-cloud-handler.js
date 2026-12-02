@@ -18,6 +18,11 @@ async function authenticatedOwner(request,{auth=sessionDomain,sessions=sessionSt
  if(card?.status!=='ACTIVATED')return null;
  return result.user.id;
 }
+function httpsSameOrigin(request){
+ if(!requireSameOrigin(request))return false;
+ try{return new URL(String(request?.headers?.origin||'')).protocol==='https:'}
+ catch(_){return false}
+}
 function makeHandler({enabled=domain.featureEnabled,identify=authenticatedOwner,store=cloudStore,rateLimit=consume,audio=audioHandler}={}){
  return async function handler(request,response){
   response.setHeader('Referrer-Policy','no-referrer');
@@ -25,7 +30,7 @@ function makeHandler({enabled=domain.featureEnabled,identify=authenticatedOwner,
   if(request.method!=='GET'&&request.method!=='POST')
    return sendJson(response,405,{ok:false,reason:'method_not_allowed'});
   try{
-   if(request.method==='POST'&&!requireSameOrigin(request))
+   if(request.method==='POST'&&!httpsSameOrigin(request))
     return sendJson(response,403,{ok:false,reason:'forbidden_origin'});
    const owner=await identify(request);
    if(!owner)return sendJson(response,401,{ok:false,reason:'resident_card_required'});
