@@ -5,6 +5,9 @@ module.exports = async function handler(request, response) {
   if (url.searchParams.get('service') === 'pasture') {
     return pastureAuthHandler(request, response);
   }
+  if (url.searchParams.get('service') === 'my-grass-cloud') {
+    return require('./_security/my-grass-cloud-handler')(request,response);
+  }
   if (url.searchParams.get('service') === 'daily-digest') {
     return require('./_security/daily-digest')(request,response);
   }
