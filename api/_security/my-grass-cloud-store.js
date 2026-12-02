@@ -3,7 +3,10 @@
 const {neon}=require('@neondatabase/serverless');
 const {getDatabaseUrl}=require('../../db/client');
 const MAX_LIST=100;
-function client(){return neon(getDatabaseUrl())}
+// Only the synthetic test harness may inject a PGlite client. The live handler
+// always uses the closed-over production connection factory.
+function makeStore({clientFactory}={}){
+const client=clientFactory||(()=>neon(getDatabaseUrl()));
 async function vaultForOwner(owner){
  const rows=await client()`SELECT salt_b64,verify_nonce_b64,verify_ciphertext_b64,verify_sha256
   FROM my_grass_cloud_vaults WHERE owner_id=${owner}::uuid LIMIT 1`;
@@ -63,4 +66,7 @@ async function tombstone(owner,{recordId,expectedRevision}){
    RETURNING revision,updated_at`;
  return rows.length?{revision:Number(rows[0].revision),updatedAt:rows[0].updated_at}:null;
 }
-module.exports={vaultForOwner,initializeVault,listRecords,getRecord,commit,tombstone};
+return Object.freeze({vaultForOwner,initializeVault,listRecords,getRecord,commit,tombstone});
+}
+const live=makeStore();
+module.exports={...live,_test:{makeStore}};
