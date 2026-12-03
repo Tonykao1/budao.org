@@ -18,3 +18,22 @@
 .grotto-controls button{min-height:44px;padding:10px 17px;border:1px solid #9a9e81;background:#203535e8;color:#efe8d0;font:500 14px system-ui,sans-serif;cursor:pointer}
 .grotto-controls button:focus-visible{outline:2px solid #f0dd9c;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.grotto-entering .grotto-water,.grotto-entering .grotto-scene{animation:none}}
+
+/* Phase 02: the first gift, in the same room. */
+.grotto-chest-open .grotto-scene{background-image:url('/pasture-grotto-chamber-open.svg')}
+.grotto-chest{position:absolute;z-index:2;border:0;background:transparent;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.grotto-chest:focus-visible{outline:2px solid #e3d6ad;outline-offset:3px}
+.grotto-chest:hover{background:radial-gradient(ellipse,#e3d6ad27,transparent 70%)}
+.grotto-treasure[hidden]{display:none}
+.grotto-treasure{position:absolute;inset:0;z-index:5;display:grid;place-items:center;overflow:auto;padding:max(20px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));background:#0e2021bd;overscroll-behavior:contain}
+.grotto-treasure-paper{width:min(100%,420px);max-width:100%;padding:clamp(18px,5vw,40px);background:#e2d3ad;color:#3b392d;border:3px solid #a99565;box-shadow:0 10px 50px #0b1618a0,inset 0 0 32px #a68c5336;text-align:center;animation:grotto-reveal .45s ease-out both}
+.grotto-treasure-no{font-size:10px;letter-spacing:.24em;color:#716343}
+.grotto-treasure-paper h2{font-size:clamp(20px,4vw,27px);letter-spacing:.12em;margin:12px 0 20px;font-weight:500}
+.grotto-treasure-paper p{font-size:clamp(15px,3vw,18px);line-height:1.9;margin:12px 0}
+.grotto-treasure-paper strong{font-weight:650;color:#344e41}
+.grotto-treasure-paper blockquote{margin:20px 0 5px;padding-top:16px;border-top:1px solid #ad9d78;font:italic 16px/1.5 Georgia,serif}
+.grotto-treasure-paper .grotto-treasure-source,.grotto-treasure-paper .grotto-treasure-note{font-size:11px;color:#65583e;line-height:1.7;margin:6px 0}
+.grotto-treasure-paper button{margin-top:17px;min-height:44px;padding:10px 20px;background:#334a40;color:#f3e8c7;border:1px solid #5d7156;cursor:pointer;font:500 14px system-ui,sans-serif}
+.grotto-treasure-paper button:focus-visible{outline:2px solid #344e41;outline-offset:3px}
+@keyframes grotto-reveal{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.grotto-treasure-paper{animation:none}}
