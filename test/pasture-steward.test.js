@@ -101,3 +101,24 @@ test('welcome ledger returns only masked data and is denied to non-stewards',asy
  assert.ok(calls.every(s=>!(/email_ciphertext|email_nonce|email_tag|email_hash/.test(s))));assert.ok(!JSON.stringify(r.body).includes(email));
  const no=response();await fixture({auth:()=>null,db:()=>assert.fail()}).handler(req,no);assert.equal(no.code,403);
 });
+
+test('steward directory executes against production-shaped activation ledger',async()=>{
+ const {PGlite}=require('@electric-sql/pglite');
+ const db=new PGlite(),q=async(sql,params=[]) => (await db.query(sql,params)).rows;
+ const other='bbbbbbbb-cccc-4ddd-8eee-ffffffffffff';
+ try{
+  await db.exec("CREATE TABLE pasture_users(id uuid PRIMARY KEY,email_masked text NOT NULL,status text NOT NULL,created_at timestamptz NOT NULL DEFAULT now()); CREATE TABLE pasture_sheep(user_id uuid NOT NULL); CREATE TABLE pasture_cards(id uuid PRIMARY KEY,activated_by_user_id uuid,reserved_for_user_id uuid,status text NOT NULL)");
+  await q("INSERT INTO pasture_users(id,email_masked,status) VALUES($1,'a***@example.test','ACTIVE'),($2,'b***@example.test','ACTIVE')",[id,other]);
+  await q("INSERT INTO pasture_sheep(user_id) VALUES($1)",[id]);
+  await q("INSERT INTO pasture_cards(id,activated_by_user_id,reserved_for_user_id,status) VALUES('11111111-1111-4111-8111-111111111111',$1,NULL,'ACTIVATED'),('22222222-2222-4222-8222-222222222222',NULL,$2,'ISSUED')",[id,other]);
+  const {handler}=fixture({db:()=>q}),r=response();
+  await handler(get,r);
+  assert.equal(r.code,200);
+  assert.equal(r.body.stats.total,2);
+  assert.equal(r.body.stats.cards,1);
+  assert.equal(r.body.residents.find(x=>x.id===id).cardActivated,true);
+  assert.equal(r.body.residents.find(x=>x.id===other).cardActivated,false);
+  assert.equal(r.body.residents.find(x=>x.id===id).hasSheep,true);
+  assert.ok(r.body.residents.every(x=>x.emailMasked.endsWith('@example.test')));
+ }finally{await db.close()}
+});
