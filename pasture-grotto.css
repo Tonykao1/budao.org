@@ -43,3 +43,15 @@
 .grotto-treasure{display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
 .grotto-treasure-paper{flex:none;margin-block:auto;overflow-wrap:anywhere}
 .grotto-treasure-paper .grotto-treasure-reflection,.grotto-treasure-paper .grotto-treasure-invitation{font-size:14px;line-height:1.8;color:#514b39}
+
+/* Phase 03: optional real-life invitation, no action state or completion tracking. */
+.grotto-live-invitation{margin:20px 0 12px;border-block:1px solid #ad9d78;text-align:left;color:#344e41}
+.grotto-live-invitation summary{min-height:44px;display:list-item;padding:12px 5px;cursor:pointer;font:600 14px/1.5 system-ui,sans-serif}
+.grotto-live-invitation summary:focus-visible{outline:2px solid #344e41;outline-offset:2px}
+.grotto-live-body{padding:4px 8px 15px;text-align:center}
+.grotto-live-kicker{font-size:10px;letter-spacing:.18em;color:#716343}
+.grotto-live-body h3{font-size:18px;font-weight:500;margin:8px 0;color:#344e41}
+.grotto-treasure-paper .grotto-live-body p{font-size:14px;line-height:1.8;color:#514b39}
+.grotto-treasure-paper .grotto-live-body .grotto-live-freedom{font-size:12px;color:#65583e}
+.grotto-treasure-actions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.grotto-treasure-paper .grotto-treasure-leave{background:transparent;color:#344e41}
