@@ -46,10 +46,11 @@
 
 /* Phase 03: optional real-life invitation, no action state or completion tracking. */
 .grotto-live-invitation{margin:28px 0 20px;padding:19px 0 0;border-top:1px solid #ad9d78;text-align:center;color:#344e41}
-.grotto-treasure-paper .grotto-live-ritual{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;width:min(100%,320px);min-height:108px;margin:0 auto 16px;padding:18px 12px;border:1px solid #ae9562;border-radius:64px 64px 14px 14px;background:linear-gradient(115deg,#efaeaa 0%,#f2c49b 17%,#f3e1a4 34%,#c7e3b9 50%,#b3dcd9 66%,#bfc8e9 83%,#e1c0e2 100%);color:#263d35;font:650 clamp(17px,4vw,22px)/1.5 system-ui,sans-serif;letter-spacing:.06em;box-shadow:0 5px 18px #88744835,inset 0 0 0 3px #fff5d980;text-align:center;touch-action:manipulation}
-.grotto-live-ritual::before{content:"";position:absolute;inset:8px;border:1px solid #fff9dfaa;border-radius:inherit;pointer-events:none}
-.grotto-live-rays{font-size:24px;line-height:1;color:#715d3d}
-.grotto-live-ritual-en{font-size:9px;line-height:1.4;letter-spacing:.18em;font-weight:600;color:#314239}
+.grotto-treasure-paper .grotto-live-ritual{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:min(100%,310px);min-height:190px;box-sizing:border-box;margin:0 auto 18px;padding:10px 12px 16px;border:0;border-radius:0;background:transparent;color:#263d35;font:650 clamp(18px,4.6vw,23px)/1.45 system-ui,sans-serif;letter-spacing:.06em;box-shadow:none;text-align:center;touch-action:manipulation;overflow:visible}
+.grotto-live-jewel{position:relative;isolation:isolate;display:grid;place-items:center;width:132px;height:132px;margin:4px auto 9px;border-radius:50%;background:radial-gradient(circle,#2e4b53 0%,#192c3c 51%,#252c3c 70%,#4a4653 71%,transparent 73%);filter:drop-shadow(0 0 9px #fff2a0) drop-shadow(0 0 17px #8fe8f7aa);flex:none}
+.grotto-live-jewel::before{content:"";position:absolute;z-index:-1;inset:-15px;border-radius:50%;background:conic-gradient(from 20deg,#ff7c976b,#ffb14d65,#ffed7875,#7ce7a36e,#6ed9fd75,#a69eff6d,#e69bff6d,#ff7c976b);filter:blur(12px);pointer-events:none}
+.grotto-live-jewel svg{width:120px;height:120px;overflow:visible;filter:drop-shadow(0 0 4px #ffffffdf) drop-shadow(0 0 9px #9feaff80)}
+.grotto-live-ritual-en{font-size:10px;line-height:1.4;letter-spacing:.2em;font-weight:600;color:#4a5147}
 .grotto-treasure-paper .grotto-live-ritual:focus-visible{outline:2px solid #344e41;outline-offset:4px}
 .grotto-treasure-paper .grotto-live-ritual:active{transform:translateY(1px)}
 .grotto-live-body[hidden]{display:none}
