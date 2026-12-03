@@ -77,8 +77,8 @@ test('Phase 02 is limited to one locally recorded gift with close and focus cont
  assert.match(css,/\.grotto-treasure\[hidden\]\{display:none\}/);
  assert.ok(read('pasture-grotto-chamber-open.svg').startsWith('<svg'));
  for(const p of ['tonglu.html','pasture-live.html']){
-  assert.ok(read(p).includes('/pasture-grotto.js?v=phase3-live1'));
-  assert.ok(read(p).includes('/pasture-grotto.css?v=phase3-live1'));
+  assert.ok(read(p).includes('/pasture-grotto.js?v=phase3-ritual2'));
+  assert.ok(read(p).includes('/pasture-grotto.css?v=phase3-ritual2'));
  }
 });
 
@@ -94,21 +94,32 @@ test('Charter v1: transparent Christian origin, voluntary reading, no sensitive 
  assert.ok(css.includes('margin-block:auto'));
 });
 
-test('Phase 03: one freely optional invitation, no submission, no extra storage and direct return',()=>{
+test('Phase 03: seven equal-weight invitations rotate in order without immediate repeats',()=>{
+ let index=-1;
+ const titles=[];
+ for(let i=0;i<7;i++){const item=api.nextLiveInvitation(index);assert.equal(item.index,i);assert.ok(item.title&&item.body);titles.push(item.title);index=item.index;}
+ assert.equal(new Set(titles).size,7);
+ assert.equal(api.nextLiveInvitation(index).title,titles[0]);
+ for(const invalid of [null,-5,7,NaN,1.5])assert.equal(api.nextLiveInvitation(invalid).index,0);
+});
+test('Phase 03: centered rainbow ritual, direct return and freedom without tracking',()=>{
  const js=read('pasture-grotto.js'),css=read('pasture-grotto.css');
- const start=js.indexOf('<details class="grotto-live-invitation"'),end=js.indexOf('</details>',start);
- assert.ok(start>=0&&end>start);
- const invitation=js.slice(start,end);
- assert.ok(!/<details[^>]*\sopen(?:\s|>|=)/.test(invitation));
- assert.ok(invitation.includes('将珍宝带回生活（可选）'));
- assert.ok(invitation.includes('一句真诚的感谢'));
- assert.ok(invitation.includes('熟悉、信任的人'));
- assert.ok(invitation.includes('不必回来汇报'));
- assert.ok(!/<input|<textarea|<form|<button|<a\s/.test(invitation));
+ assert.ok(js.includes('<span>将珍宝带回生活</span>'));
+ assert.ok(!js.includes('将珍宝带回生活（可选）'));
+ assert.ok(js.includes('data-grotto-live hidden'));
+ assert.ok(js.includes('aria-live="polite"'));
+ assert.ok(js.includes('不必回来汇报'));
+ assert.ok(js.includes("liveTrigger.addEventListener('click',revealLive)"));
+ assert.ok(js.includes("liveDismiss.addEventListener('click',()=>hideLive(true))"));
+ assert.ok(js.includes('liveTitle.textContent=invitation.title'));
+ assert.ok(js.includes('refreshTreasure();hideLive();treasure.hidden=false;treasure.scrollTop=0;'));
  assert.equal((js.match(/localStorage\.setItem\(/g)||[]).length,2);
  assert.equal((js.match(/fetch\(/g)||[]).length,1);
- assert.ok(js.includes('liveInvitation.open=false;treasure.hidden=false;treasure.scrollTop=0;'));
+ assert.ok(!js.slice(js.indexOf('function nextLiveInvitation'),js.indexOf('function chestRect')).includes('Math.random'));
  assert.ok(js.includes("treasureLeave.addEventListener('click',close)"));
- assert.ok(css.includes('.grotto-live-invitation summary:focus-visible'));
- assert.ok(css.includes('.grotto-treasure-actions'));
+ assert.ok(css.includes('.grotto-live-ritual:focus-visible'));
+ assert.ok(css.includes('linear-gradient(115deg,#efaeaa'));
+ assert.ok(css.includes('margin:0 auto 16px'));
+ assert.ok(css.includes('.grotto-live-body[hidden]{display:none}'));
+ assert.ok(css.includes('.grotto-live-reveal{animation:none}'));
 });
