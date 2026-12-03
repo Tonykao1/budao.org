@@ -1,4 +1,4 @@
-/* BUDAO Hidden Grotto · Phase 1. No external media, dependencies or server writes. */
+/* BUDAO Hidden Grotto · Phases 1–2. No external media, dependencies or server writes. */
 (function(root,factory){
  const api=factory();
  if(typeof module==='object'&&module.exports)module.exports=api;
@@ -17,6 +17,19 @@
   const bh=Math.max(44, 30/h*height);
   return {left:cx-bw/2,top:cy-bh/2,width:bw,height:bh};
  }
+ const TREASURE_KEY='budao:grotto:treasure001:';
+ function chestRect(width,height){
+  if(!(width>0&&height>0))return null;
+  // Match the centered 480×300 SVG, rendered using background-size:cover.
+  const scale=Math.max(width/480,height/300);
+  const cx=width/2,cy=height/2+18*scale;
+  const w=Math.max(44,48*scale),h=Math.max(44,30*scale);
+  return {left:cx-w/2,top:cy-h/2,width:w,height:h};
+ }
+ function discoverTreasure(previous,now){
+  const valid=previous?.treasureId==='001'&&typeof previous.firstDiscoveredAt==='string'&&Number.isFinite(Date.parse(previous.firstDiscoveredAt));
+  return {treasureId:'001',firstDiscoveredAt:valid?previous.firstDiscoveredAt:now};
+ }
  function nextVisit(previous,now){
   const valid=previous&&typeof previous==='object'&&typeof previous.firstEnteredAt==='string'&&Number.isFinite(Date.parse(previous.firstEnteredAt))&&Number.isSafeInteger(previous.grottoVisitCount)&&previous.grottoVisitCount>=1&&previous.grottoVisitCount<Number.MAX_SAFE_INTEGER;
   return {hasDiscoveredWaterfallEntrance:true,hasEnteredHiddenGrotto:true,firstEnteredAt:valid?previous.firstEnteredAt:now,grottoVisitCount:valid?previous.grottoVisitCount+1:1,lastEnteredAt:now};
@@ -33,13 +46,42 @@
   entrance.type='button';entrance.className='grotto-entrance';entrance.setAttribute('aria-label','探索瀑布');
   const dialog=document.createElement('dialog');
   dialog.className='grotto-chamber';dialog.setAttribute('aria-labelledby','grotto-heading');
-  dialog.innerHTML='<div class="grotto-scene" aria-hidden="true"></div><div class="grotto-water" aria-hidden="true"></div><section class="grotto-words"><h1 id="grotto-heading">水帘洞</h1><span>HIDDEN GROTTO</span><p data-grotto-welcome hidden>你发现了一处隐藏之地。<br>有些珍宝，等待被寻见。</p></section><div class="grotto-controls"><button type="button" data-grotto-sound aria-pressed="false">环境声：关</button><button type="button" data-grotto-exit autofocus>沿原路离开</button></div>';
+  dialog.innerHTML='<div class="grotto-scene" aria-hidden="true"></div><div class="grotto-water" aria-hidden="true"></div><section class="grotto-words"><h1 id="grotto-heading">水帘洞</h1><span>HIDDEN GROTTO</span><p data-grotto-welcome hidden>你发现了一处隐藏之地。<br>有些珍宝，等待被寻见。</p></section><button type="button" class="grotto-chest" data-grotto-chest aria-label="开启木匣" aria-expanded="false" aria-controls="grotto-treasure001"></button><section id="grotto-treasure001" class="grotto-treasure" aria-labelledby="grotto-treasure-heading" hidden><div class="grotto-treasure-paper"><span class="grotto-treasure-no">TREASURE · 001</span><h2 id="grotto-treasure-heading" tabindex="-1">生命的宝贵</h2><p>你来到这里，寻找珍宝。<br>愿有一天，你也发现，<br><strong>你的生命何等宝贵。</strong></p><blockquote lang="en">Because you are precious in my eyes.</blockquote><p class="grotto-treasure-source">以赛亚书 43:4 · 神向以色列表达珍爱的话语</p><p class="grotto-treasure-note" data-grotto-treasure-note></p><button type="button" data-grotto-treasure-back>合上古卷</button></div></section><div class="grotto-controls"><button type="button" data-grotto-sound aria-pressed="false">环境声：关</button><button type="button" data-grotto-exit autofocus>沿原路离开</button></div>';
   const welcome=dialog.querySelector('[data-grotto-welcome]'),exit=dialog.querySelector('[data-grotto-exit]'),sound=dialog.querySelector('[data-grotto-sound]');
-  let busy=false,disposed=false,sequence=0,audio=null,controller=null,sessionVisit=null;
+  const chest=dialog.querySelector('[data-grotto-chest]'),treasure=dialog.querySelector('.grotto-treasure'),treasureHeading=dialog.querySelector('#grotto-treasure-heading'),treasureBack=dialog.querySelector('[data-grotto-treasure-back]'),treasureNote=dialog.querySelector('[data-grotto-treasure-note]');
+  let busy=false,disposed=false,sequence=0,audio=null,controller=null,sessionVisit=null,sessionTreasure=null;
+  const treasureKey=TREASURE_KEY+encodeURIComponent(id);
+  function readTreasure(){
+   try{
+    const saved=JSON.parse(localStorage.getItem(treasureKey)||'null');
+    if(saved?.treasureId==='001'&&typeof saved.firstDiscoveredAt==='string'&&Number.isFinite(Date.parse(saved.firstDiscoveredAt)))return saved;
+   }catch(_){}
+   return sessionTreasure;
+  }
+  function refreshTreasure(){
+   const found=!!readTreasure();
+   dialog.classList.toggle('grotto-chest-open',found);
+   chest.setAttribute('aria-label',found?'再次阅读珍宝':'开启木匣');
+  }
+  function hideTreasure(restoreFocus=false){
+   treasure.hidden=true;chest.setAttribute('aria-expanded','false');
+   if(restoreFocus&&dialog.open)chest.focus({preventScroll:true});
+  }
+  function revealTreasure(){
+   if(!dialog.open||disposed||!treasure.hidden)return;
+   sessionTreasure=discoverTreasure(readTreasure(),new Date().toISOString());
+   let saved=false;
+   try{localStorage.setItem(treasureKey,JSON.stringify(sessionTreasure));saved=true}catch(_){}
+   refreshTreasure();treasure.hidden=false;
+   treasureNote.textContent=saved?'这份珍宝留在此浏览器，随时可以回来阅读。':'你可以再次打开木匣阅读这份珍宝。';
+   chest.setAttribute('aria-expanded','true');
+   treasureHeading.focus({preventScroll:true});
+  }
   const key=KEY+encodeURIComponent(id);
   function layout(){
    const bounds=entranceRect(innerWidth,innerHeight);
    if(bounds)for(const [k,v] of Object.entries(bounds))entrance.style[k]=v+'px';
+   if(dialog.open){const r=dialog.getBoundingClientRect(),box=chestRect(r.width,r.height);if(box)for(const [k,v] of Object.entries(box))chest.style[k]=v+'px';}
   }
   function stopAudio(){
    if(audio){try{audio.source.stop();audio.context.close().catch(()=>{})}catch(_){}audio=null}
@@ -73,7 +115,7 @@
    return sessionVisit;
   }
   function close(){
-   sequence++;busy=false;controller?.abort();controller=null;stopAudio();
+   sequence++;busy=false;controller?.abort();controller=null;stopAudio();hideTreasure();
    entrance.classList.remove('grotto-discovering');
    if(dialog.open)dialog.close();
   }
@@ -88,7 +130,7 @@
     if(!response.ok)return;
     const data=await response.json();
     if(disposed||token!==sequence||!registration.hidden||data.ok===false||!eligible(data.user,id))return;
-    dialog.showModal();
+    dialog.showModal();hideTreasure();refreshTreasure();layout();
     const state=visit();welcome.hidden=state.grottoVisitCount!==1;
     dialog.classList.remove('grotto-entering');void dialog.offsetWidth;dialog.classList.add('grotto-entering');
     exit.focus({preventScroll:true});
@@ -97,8 +139,10 @@
   }
   entrance.addEventListener('click',open);
   exit.addEventListener('click',close);
-  dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
-  dialog.addEventListener('close',()=>{stopAudio();dialog.classList.remove('grotto-entering');if(!disposed)entrance.focus({preventScroll:true})});
+  chest.addEventListener('click',revealTreasure);
+  treasureBack.addEventListener('click',()=>hideTreasure(true));
+  dialog.addEventListener('cancel',e=>{e.preventDefault();if(!treasure.hidden)hideTreasure(true);else close()});
+  dialog.addEventListener('close',()=>{hideTreasure();stopAudio();dialog.classList.remove('grotto-entering');if(!disposed)entrance.focus({preventScroll:true})});
   sound.addEventListener('click',startAudio);
   const visibility=()=>{if(document.hidden)stopAudio()};
   document.addEventListener('visibilitychange',visibility);
@@ -106,5 +150,5 @@
   document.body.append(entrance,dialog);layout();
   instance={id,destroy(){disposed=true;close();window.removeEventListener('resize',layout);document.removeEventListener('visibilitychange',visibility);entrance.remove();dialog.remove();instance=null}};
  }
- return Object.freeze({mount,entranceRect,nextVisit,eligible});
+ return Object.freeze({mount,entranceRect,chestRect,discoverTreasure,nextVisit,eligible});
 });
