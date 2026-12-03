@@ -65,3 +65,29 @@
 .grotto-treasure-paper .grotto-live-body .grotto-live-freedom{font-size:12px;color:#65583e}
 .grotto-treasure-actions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
 .grotto-treasure-paper .grotto-treasure-leave{background:transparent;color:#344e41}
+
+/* Phase 04: a quiet gift, distinct from the luminous discovery. */
+.grotto-give{margin:20px 0;padding:16px 0 4px;border-top:1px solid #ad9d78;text-align:center}
+.grotto-treasure-paper .grotto-give-trigger{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px;min-height:60px;width:min(100%,300px);margin:0 auto 12px;padding:12px;color:#e9debb;background:#28433e;border:1px solid #a79a70;font-size:17px;letter-spacing:.08em;box-shadow:inset 0 0 0 3px #28433e,inset 0 0 0 4px #d7c69b50}
+.grotto-give-en{flex-basis:100%;font-size:9px;letter-spacing:.2em;font-weight:400}
+.grotto-give [hidden]{display:none!important}
+.grotto-gift-canvas{display:block;width:100%;max-width:320px;height:auto;aspect-ratio:3/4;margin:14px auto;border:1px solid #a79a70;box-shadow:0 8px 22px #514b3950}
+.grotto-treasure-paper .grotto-gift-hint,.grotto-treasure-paper .grotto-gift-status{font-size:12px;line-height:1.7;color:#65583e}
+.grotto-gift-text{margin:12px auto;max-width:320px;color:#344e41;text-align:left}
+.grotto-gift-text summary{padding:8px;min-height:44px;box-sizing:border-box;cursor:pointer;font-size:13px}
+.grotto-treasure-paper .grotto-gift-text p{white-space:pre-wrap;user-select:text;font-size:13px;line-height:1.7;margin:8px 0;padding:12px;background:#f3e8c766}
+.grotto-gift-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin:10px auto}
+.grotto-treasure-paper .grotto-gift-actions button{font-size:12px;padding:9px 12px;margin:0;min-height:44px}
+.grotto-treasure-paper .grotto-gift-actions button:last-child{background:transparent;color:#344e41}
+.grotto-treasure-paper .grotto-gift-actions button:disabled{opacity:.5;cursor:not-allowed}
+
+/* Classical inscription: the card is the artwork; the temporary writing desk is secondary. */
+.grotto-gift-inscription{max-width:320px;margin:4px auto 12px;color:#65583e;font-family:"Songti SC","Noto Serif CJK SC","STSong","SimSun",serif}
+.grotto-treasure-paper .grotto-gift-inscribe{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;margin:0 auto;padding:9px 20px;border:0;background:transparent;color:#65583e;font:400 14px/1.5 "Songti SC","Noto Serif CJK SC","STSong","SimSun",serif;letter-spacing:.16em;text-decoration:underline;text-decoration-color:#ad9d78;text-underline-offset:6px}
+.grotto-gift-inscribe span{color:#94835e;font-size:15px}
+.grotto-gift-dedication{max-width:300px;margin:5px auto;padding:12px 10px 8px;border-block:1px solid #ad9d7877;text-align:center}
+.grotto-gift-line{display:flex;align-items:baseline;justify-content:center;gap:8px;margin:4px 0;color:#65583e;font:400 16px/1.5 "Songti SC","Noto Serif CJK SC","STSong","SimSun",serif}
+.grotto-gift-line input{display:block;box-sizing:border-box;width:clamp(90px,42%,180px);min-width:0;min-height:44px;padding:8px 3px 4px;border:0;border-bottom:1px solid #a99b75;border-radius:0;background:transparent;color:inherit;font:inherit;text-align:center;box-shadow:none}
+.grotto-gift-line input::placeholder{font-size:12px;color:#817558;opacity:.8}
+.grotto-gift-line input:focus-visible{outline:1px solid #7f745a;outline-offset:2px}
+.grotto-treasure-paper .grotto-gift-dedication p{margin:9px 0 2px;font:400 11px/1.8 "Songti SC","Noto Serif CJK SC","STSong","SimSun",serif;color:#65583e}
