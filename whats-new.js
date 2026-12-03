@@ -3,7 +3,9 @@
   'use strict';
   const STORAGE_KEY = 'budao:whats-new:seen:v1';
   const feedUrl = '/whats-new.json';
-  const routeFeedUrl = '/api/routes?scope=calendar';
+  const routeFeedUrl = '/api/routes?scope=news';
+  const ROUTE_REFRESH_MS = 30000;
+  const ROUTE_HISTORY_CUTOFF = Date.parse('2026-12-03T00:00:00Z');
   const albumFeedUrl = '/data/campfire-archive.json';
   const root = document.createElement('aside');
   root.className = 'budao-news';
@@ -13,6 +15,10 @@
   function readSeen() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; } }
   function markSeen(ids) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify([...new Set([...readSeen(),...ids])])); } catch {} }
   let items = [], open = false, archive = false, seen = readSeen();
+  let initialized = false, lastRouteRequest = 0, routeInFlight = false;
+  let sourceFeed = {items: []}, sourceRoutes = [], sourceAlbums = {albums: []}, sourceMedia = {};
+  function isSeen(item) { return seen.includes(item.id) || (item.legacyId && seen.includes(item.legacyId)); }
+  function unreadItems() { return items.filter(item => !item.archiveOnly && !isSeen(item)); }
 
   function routeTimestamp(route) {
     if (!route || !/^\d{4}-\d{2}-\d{2}$/.test(String(route.date || '')) ||
@@ -46,25 +52,37 @@
     return ((hours ? Number(hours[1]) * 60 : 0) + (minutes ? Number(minutes[1]) : 0)) * 60000;
   }
 
+  // A route announcement is a publication event, not a seven-day calendar forecast.
+  // createdAt is assigned by the server on first successful publication.
   function routeNews(routes) {
     if (!Array.isArray(routes)) return [];
     const now = Date.now();
-    const endOfWindow = now + 7 * 86400000;
-    return routes.filter(route => route && route.status !== 'cancelled' &&
-      route.status !== 'canceled' && !route.pending && typeof route.title === 'string' &&
-      typeof (route.routeId || route.id) === 'string')
-      .map(route => ({ route, startsAt: routeTimestamp(route) }))
-      .filter(x => Number.isFinite(x.startsAt) && x.startsAt + routeDurationMs(x.route) > now && x.startsAt <= endOfWindow)
-      .sort((a, b) => a.startsAt - b.startsAt)
-      .slice(0, 2)
-      .map(({ route }) => ({
-        id: 'route:' + (route.routeId || route.id) + ':' + route.date,
+    const unique = new Map();
+    for (const route of routes) {
+      if (!route || route.pending || ['draft','pending','unpublished'].includes(String(route.status || '').toLowerCase()) ||
+          typeof route.title !== 'string' || typeof (route.routeId || route.id) !== 'string') continue;
+      const startsAt = routeTimestamp(route);
+      if (!Number.isFinite(startsAt)) continue;
+      const routeId = route.routeId || route.id;
+      const publishedAt = Date.parse(route.publishedAt || route.createdAt || '');
+      const cancelled = ['cancelled','canceled'].includes(String(route.status || '').toLowerCase());
+      const ended = startsAt + routeDurationMs(route) <= now;
+      const legacy = !Number.isFinite(publishedAt) || publishedAt < ROUTE_HISTORY_CUTOFF;
+      const item = {
+        id: 'route:' + routeId,
+        legacyId: 'route:' + routeId + ':' + route.date,
         type: 'route',
-        title: '即将同行 · ' + route.title,
-        description: route.date.slice(5).replace('-', '月') + '日 ' + route.time + (route.city ? ' · ' + route.city : ''),
-        url: '/test.html?route=' + encodeURIComponent(route.routeId || route.id),
+        publishedAt: Number.isFinite(publishedAt) ? publishedAt : startsAt,
+        archiveOnly: legacy && (ended || cancelled),
+        title: (cancelled ? '路线已取消 · ' : ended ? '步道发布 · ' : '新路线 · ') + route.title,
+        description: route.date.slice(5).replace('-', '月') + '日 ' + route.time + (route.city ? ' · ' + route.city : '') + (cancelled ? ' · 已取消' : ended ? ' · 已结束' : ''),
+        url: '/test.html?route=' + encodeURIComponent(routeId),
         icon: '♧'
-      }));
+      };
+      const previous = unique.get(routeId);
+      if (!previous || item.publishedAt >= previous.publishedAt) unique.set(routeId, item);
+    }
+    return [...unique.values()].sort((a,b) => b.publishedAt - a.publishedAt || a.id.localeCompare(b.id));
   }
 
   function albumNews(archiveData) {
@@ -95,21 +113,35 @@
     const music = staticItems.filter(item => item.type === 'music').slice(0, 1);
     const milestones = staticItems.filter(item => item.type === 'milestone');
     const other = staticItems.filter(item => item.type !== 'music' && item.type !== 'milestone');
-    const regular = [...music, ...albumNews(archiveData), ...other, ...routeNews(routes)];
-    // Keep every published milestone in the archive; preserve the normal feed limit.
-    items = [...milestones, ...regular.slice(0, Math.max(0, 50 - milestones.length))];
-    if (!items.length) { root.remove(); return; }
-    open = items.some(item => !seen.includes(item.id));
-    render();
+    const routeItems = routeNews(routes);
+    const activeRoutes = routeItems.filter(item => !item.archiveOnly);
+    const oldRoutes = routeItems.filter(item => item.archiveOnly);
+    const regular = [...music, ...albumNews(archiveData), ...other];
+    // Reserve the first slot for the newest route, retaining milestone priority for the rest.
+    const next = [...activeRoutes.slice(0,1), ...milestones, ...activeRoutes.slice(1),
+      ...regular.slice(0, Math.max(0, 50 - milestones.length)), ...oldRoutes];
+    const previousIds = new Set(items.map(item => item.id));
+    const changed = JSON.stringify(items) !== JSON.stringify(next);
+    items = next;
+    seen = readSeen();
+    const hasNew = unreadItems().some(item => !previousIds.has(item.id));
+    if ((!initialized && unreadItems().length) || (initialized && hasNew && !archive)) {
+      open = true;
+      root.classList.remove('is-hidden-on-scroll');
+    }
+    initialized = true;
+    // Do not remove the container on an empty or temporarily unavailable feed.
+    if (changed || !root.innerHTML) render();
   }
   function render() {
-    const unread = items.filter(item => !seen.includes(item.id));
+    const unread = unreadItems();
     if (!open) {
       root.innerHTML = '<button class="budao-news__tab" type="button" aria-label="打开步道新事"><span class="budao-news__tab-icon" aria-hidden="true">❧</span><span>步道新事</span>' + (unread.length ? '<span class="budao-news__dot" aria-label="有新内容"></span>' : '') + '</button>';
       root.querySelector('button').addEventListener('click', () => { open = true; archive = false; root.classList.remove('is-hidden-on-scroll'); render(); });
       return;
     }
-    const shown = archive ? items : (unread.length ? unread.slice(0,3) : items.slice(0,3));
+    const current = items.filter(item => !item.archiveOnly);
+    const shown = archive ? items : (unread.length ? unread.slice(0,3) : current.slice(0,3));
     root.innerHTML = '<section class="budao-news__card" aria-label="步道新事"><div class="budao-news__top"><div><div class="budao-news__eyebrow">BUDAO / FIELD NOTES</div><h2 class="budao-news__heading">步道新事 <small>What\'s New</small></h2></div><button class="budao-news__close" type="button" aria-label="关闭便签">×</button></div><div class="budao-news__rule"></div><div class="budao-news__entries">' + shown.map(item => '<a class="budao-news__entry" href="' + escapeHtml(item.url) + '">' + (item.type === 'campfire' && item.thumbnail ? '<img class="budao-news__thumb" src="' + escapeHtml(item.thumbnail) + '" alt="" loading="lazy">' : '<span class="budao-news__entry-icon" aria-hidden="true">' + escapeHtml(item.icon || '✧') + '</span>') + '<span><strong>' + escapeHtml(item.title) + '</strong><span>' + escapeHtml(item.description) + '</span></span></a>').join('') + '</div><div class="budao-news__rule"></div><div class="budao-news__foot"><button class="budao-news__archive" type="button">' + (archive ? '← 返回新事' : '翻看往期记录 →') + '</button><span class="budao-news__mark" aria-hidden="true">♧</span></div></section>';
     root.querySelector('.budao-news__close').addEventListener('click', () => { markSeen(shown.map(x=>x.id)); seen = readSeen(); open = false; render(); });
     root.querySelector('.budao-news__archive').addEventListener('click', () => { archive = !archive; render(); });
@@ -136,16 +168,36 @@
     root.classList.toggle('is-hidden-on-scroll', current > 180 && current > lastScroll + 3);
     lastScroll = current;
   }, {passive:true});
+  function applySources() {
+    applyNews(sourceFeed, sourceRoutes, {albums:[...(sourceMedia.albums || []), ...(sourceAlbums.albums || [])]});
+  }
+  async function fetchJson(url) {
+    const result = await fetch(url, {cache:'no-store'});
+    if (!result.ok) throw new Error('news_source_unavailable');
+    return result.json();
+  }
+  async function refreshRoutes(force = false) {
+    if (routeInFlight || (!force && Date.now() - lastRouteRequest < 1000)) return;
+    routeInFlight = true;
+    lastRouteRequest = Date.now();
+    try {
+      const routes = await fetchJson(routeFeedUrl);
+      if (!Array.isArray(routes)) throw new Error('invalid_route_feed');
+      sourceRoutes = routes;
+      applySources();
+    } catch {
+      // Keep the last successful response; retry without erasing the card.
+    } finally { routeInFlight = false; }
+  }
+  // Route updates do not wait for media or static news requests.
+  refreshRoutes(true);
   Promise.all([
-    fetch(feedUrl, {cache:'no-store'}).then(r => {
-      if (!r.ok) throw new Error('news_unavailable');
-      return r.json();
-    }).catch(() => ({items: []})),
-    fetch(routeFeedUrl, {cache:'no-store'}).then(r => {
-      if (!r.ok) throw new Error('routes_unavailable');
-      return r.json();
-    }).catch(() => []),
-    fetch(albumFeedUrl, {cache:'no-store'}).then(r => r.ok ? r.json() : {albums: []}).catch(() => ({albums: []})),
-    fetch('/api/tent-media?feed=published',{cache:'no-store'}).then(r => r.ok ? r.json() : {}).catch(() => ({}))
-  ]).then(([feed, routes, albums, media]) => applyNews(feed, routes, {albums:[...(media.albums || []), ...(albums.albums || [])]})).catch(() => root.remove());
+    fetchJson(feedUrl).then(data => { if (data && Array.isArray(data.items)) sourceFeed = data; }).catch(() => {}),
+    fetchJson(albumFeedUrl).then(data => { if (data && Array.isArray(data.albums)) sourceAlbums = data; }).catch(() => {}),
+    fetchJson('/api/tent-media?feed=published').then(data => { if (data && Array.isArray(data.albums)) sourceMedia = data; }).catch(() => {})
+  ]).then(applySources);
+  window.setInterval(() => { if (!document.hidden) refreshRoutes(); }, ROUTE_REFRESH_MS);
+  window.addEventListener('focus', () => refreshRoutes());
+  window.addEventListener('pageshow', event => { if (event.persisted) refreshRoutes(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshRoutes(); });
 })();
