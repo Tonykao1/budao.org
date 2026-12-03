@@ -42,7 +42,7 @@ module.exports = async function handler(request, response) {
 
     response.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
 
-    if (scope === "calendar") {
+    if (scope === "calendar" || scope === "news") {
       const supervisionRoutes = await publicSupervision;
       return sendJson(response, 200, projectCalendarRoutes(routes, supervisionRoutes));
     }
@@ -68,6 +68,7 @@ module.exports = async function handler(request, response) {
     if (scope === "mine" || scope === "mine-all" || scope === "altar") {
       return sendProtectedJson(response, 503, { ok: false, reason: "routes_unavailable" });
     }
+    if (scope === "news") return sendJson(response, 503, { ok: false, reason: "routes_unavailable" });
     sendJson(response, 200, []);
   }
 };
