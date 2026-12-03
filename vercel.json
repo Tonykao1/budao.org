@@ -11,6 +11,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/grotto-treasury",
+      "destination": "/api/publish-route?service=grotto-treasury"
+    },
+    {
       "source": "/api/tent-media",
       "destination": "/api/publish-route?service=tent-media"
     },
