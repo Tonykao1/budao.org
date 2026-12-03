@@ -64,7 +64,7 @@
    chest.setAttribute('aria-label',found?'再次阅读珍宝':'开启木匣');
   }
   function hideTreasure(restoreFocus=false){
-   treasure.hidden=true;chest.setAttribute('aria-expanded','false');
+   treasure.hidden=true;chest.inert=false;dialog.querySelector('.grotto-controls').inert=false;chest.setAttribute('aria-expanded','false');
    if(restoreFocus&&dialog.open)chest.focus({preventScroll:true});
   }
   function revealTreasure(){
@@ -75,6 +75,7 @@
    refreshTreasure();treasure.hidden=false;
    treasureNote.textContent=saved?'这份珍宝留在此浏览器，随时可以回来阅读。':'你可以再次打开木匣阅读这份珍宝。';
    chest.setAttribute('aria-expanded','true');
+   chest.inert=true;dialog.querySelector('.grotto-controls').inert=true;
    treasureHeading.focus({preventScroll:true});
   }
   const key=KEY+encodeURIComponent(id);
