@@ -262,5 +262,15 @@
     "title": "温榆河公园未来智谷",
     "status": "scheduled",
     "cancelCode": ""
+  },
+  {
+    "date": "2026-12-05",
+    "type": "budao",
+    "source": "tent",
+    "slot": "",
+    "routeId": "budao-leader-tony-2026-12-05-2e14d1a3063d",
+    "title": "北海·景山双园踏雪线",
+    "status": "scheduled",
+    "cancelCode": ""
   }
 ]
