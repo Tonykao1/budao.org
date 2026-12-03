@@ -77,8 +77,8 @@ test('Phase 02 is limited to one locally recorded gift with close and focus cont
  assert.match(css,/\.grotto-treasure\[hidden\]\{display:none\}/);
  assert.ok(read('pasture-grotto-chamber-open.svg').startsWith('<svg'));
  for(const p of ['tonglu.html','pasture-live.html']){
-  assert.ok(read(p).includes('/pasture-grotto.js?v=phase3-prism3'));
-  assert.ok(read(p).includes('/pasture-grotto.css?v=phase3-prism3'));
+  assert.ok(read(p).includes('/pasture-grotto.js?v=phase4-give1'));
+  assert.ok(read(p).includes('/pasture-grotto.css?v=phase4-give1'));
  }
 });
 
@@ -112,7 +112,7 @@ test('Phase 03: centered rainbow ritual, direct return and freedom without track
  assert.ok(js.includes("liveTrigger.addEventListener('click',revealLive)"));
  assert.ok(js.includes("liveDismiss.addEventListener('click',()=>hideLive(true))"));
  assert.ok(js.includes('liveTitle.textContent=invitation.title'));
- assert.ok(js.includes('refreshTreasure();hideLive();treasure.hidden=false;treasure.scrollTop=0;'));
+ assert.ok(js.includes('refreshTreasure();hideLive();treasure.hidden=false;hideGift();treasure.scrollTop=0;'));
  assert.equal((js.match(/localStorage\.setItem\(/g)||[]).length,2);
  assert.equal((js.match(/fetch\(/g)||[]).length,1);
  assert.ok(!js.slice(js.indexOf('function nextLiveInvitation'),js.indexOf('function chestRect')).includes('Math.random'));
@@ -149,4 +149,30 @@ test('Phase 03: one treasure for the entire cave visit; changes only on successf
  assert.ok(js.includes('id="grotto-jewel-halo"'));
  assert.ok(css.includes('filter:drop-shadow(0 0 9px #fff2a0)'));
  assert.ok(css.includes('filter:blur(12px)'));
+});
+
+test('Phase 04: public gift text is fixed, contextual and contains no resident or recipient details',()=>{
+ const text=api.giftText();
+ for(const phrase of ['生命的宝贵','你的生命何等宝贵。','不由成绩、别人的评价，','Because you are precious in my eyes.','以赛亚书 43:4（节选）','神向以色列表达珍爱的话语','来自 BUDAO 水帘洞的一份生命寄语'])assert.ok(text.includes(phrase));
+ assert.equal(api.giftText(),text);
+ assert.ok(!/https?:\/\/|@/.test(text));
+});
+test('Phase 04: the same local portrait canvas includes every line and requires no network',()=>{
+ const calls=[];const gradient={addColorStop(){}};
+ const ctx={createLinearGradient:()=>gradient,createRadialGradient:()=>gradient,fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},closePath(){},fill(){},arc(){},save(){},restore(){},fillText(text,x,y,max){calls.push({text,x,y,max});}};
+ const canvas={getContext(type){assert.equal(type,'2d');return ctx}};
+ assert.equal(api.drawGiftCard(canvas),true);
+ assert.equal(canvas.width,900);assert.equal(canvas.height,1200);
+ for(const line of api.giftText().split('\n').filter(Boolean))assert.ok(calls.some(c=>c.text===line));
+ assert.ok(calls.every(c=>c.x===450&&c.y>0&&c.y<1200&&c.max<=808));
+ assert.equal(api.drawGiftCard({getContext:()=>null}),false);
+});
+test('Phase 04: voluntary local PNG and copy, fallback, cleanup and no new tracking',()=>{
+ const js=read('pasture-grotto.js'),css=read('pasture-grotto.css');
+ for(const part of ['送出这份珍宝','保存珍宝卡','复制寄语','不需要对方注册','giftCanvas.toDataURL(\'image/png\')','navigator.clipboard.writeText(giftText())','giftTextNode.closest(\'details\').open=true','自动复制不可用','giftPanel.hidden=true','giftEpoch++','treasure.hidden=true;hideLive();hideGift()'])assert.ok(js.includes(part));
+ assert.equal((js.match(/localStorage\.setItem\(/g)||[]).length,2);
+ assert.equal((js.match(/fetch\(/g)||[]).length,1);
+ assert.ok(!/<input|<textarea|<form/.test(js));
+ assert.ok(css.includes('.grotto-give [hidden]{display:none!important}'));
+ assert.ok(css.includes('aspect-ratio:3/4'));
 });
