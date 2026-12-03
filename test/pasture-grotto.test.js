@@ -77,8 +77,8 @@ test('Phase 02 is limited to one locally recorded gift with close and focus cont
  assert.match(css,/\.grotto-treasure\[hidden\]\{display:none\}/);
  assert.ok(read('pasture-grotto-chamber-open.svg').startsWith('<svg'));
  for(const p of ['tonglu.html','pasture-live.html']){
-  assert.ok(read(p).includes('/pasture-grotto.js?v=phase2-charter1'));
-  assert.ok(read(p).includes('/pasture-grotto.css?v=phase2-charter1'));
+  assert.ok(read(p).includes('/pasture-grotto.js?v=phase3-live1'));
+  assert.ok(read(p).includes('/pasture-grotto.css?v=phase3-live1'));
  }
 });
 
@@ -92,4 +92,23 @@ test('Charter v1: transparent Christian origin, voluntary reading, no sensitive 
  assert.equal((js.match(/fetch\(/g)||[]).length,1);
  assert.ok(!/<input|<textarea|<form/.test(js));
  assert.ok(css.includes('margin-block:auto'));
+});
+
+test('Phase 03: one freely optional invitation, no submission, no extra storage and direct return',()=>{
+ const js=read('pasture-grotto.js'),css=read('pasture-grotto.css');
+ const start=js.indexOf('<details class="grotto-live-invitation"'),end=js.indexOf('</details>',start);
+ assert.ok(start>=0&&end>start);
+ const invitation=js.slice(start,end);
+ assert.ok(!/<details[^>]*\sopen(?:\s|>|=)/.test(invitation));
+ assert.ok(invitation.includes('将珍宝带回生活（可选）'));
+ assert.ok(invitation.includes('一句真诚的感谢'));
+ assert.ok(invitation.includes('熟悉、信任的人'));
+ assert.ok(invitation.includes('不必回来汇报'));
+ assert.ok(!/<input|<textarea|<form|<button|<a\s/.test(invitation));
+ assert.equal((js.match(/localStorage\.setItem\(/g)||[]).length,2);
+ assert.equal((js.match(/fetch\(/g)||[]).length,1);
+ assert.ok(js.includes('liveInvitation.open=false;treasure.hidden=false;treasure.scrollTop=0;'));
+ assert.ok(js.includes("treasureLeave.addEventListener('click',close)"));
+ assert.ok(css.includes('.grotto-live-invitation summary:focus-visible'));
+ assert.ok(css.includes('.grotto-treasure-actions'));
 });
