@@ -77,7 +77,19 @@ test('Phase 02 is limited to one locally recorded gift with close and focus cont
  assert.match(css,/\.grotto-treasure\[hidden\]\{display:none\}/);
  assert.ok(read('pasture-grotto-chamber-open.svg').startsWith('<svg'));
  for(const p of ['tonglu.html','pasture-live.html']){
-  assert.ok(read(p).includes('/pasture-grotto.js?v=phase1-phase2'));
-  assert.ok(read(p).includes('/pasture-grotto.css?v=phase1-phase2'));
+  assert.ok(read(p).includes('/pasture-grotto.js?v=phase2-charter1'));
+  assert.ok(read(p).includes('/pasture-grotto.css?v=phase2-charter1'));
  }
+});
+
+test('Charter v1: transparent Christian origin, voluntary reading, no sensitive inputs or new requests',()=>{
+ const js=read('pasture-grotto.js'),css=read('pasture-grotto.css');
+ assert.ok(js.indexOf('来自基督信仰的生命寄语 · 自由阅读')<js.indexOf('data-grotto-chest'));
+ assert.ok(js.includes('你的价值，不由成绩、别人的评价，或一次失败来决定。'));
+ assert.ok(js.includes('以赛亚书 43:4（节选） · 神向以色列表达珍爱的话语'));
+ assert.ok(js.includes('首次发现记录仅保存在此浏览器'));
+ assert.ok(js.includes('合上古卷'));
+ assert.equal((js.match(/fetch\(/g)||[]).length,1);
+ assert.ok(!/<input|<textarea|<form/.test(js));
+ assert.ok(css.includes('margin-block:auto'));
 });
