@@ -76,14 +76,17 @@
   GIFT.lines.forEach((s,i)=>line(s,610+i*65,39,'#e8e3ce'));
   rule(809);
   line(GIFT.verse,870,27,'#f4e9cb','Georgia,serif','italic');
-  line(GIFT.reference,923,27,'#d8cba5',sans);
+  line(GIFT.reference,923,27,'#d8cba5',serif);
   const dedication=giftDedication(names);
-  // Dedication and colophon share the card's original serif and antique-gold ink.
+  // Inscription is a discreet colophon detail, never another headline.
   if(dedication.length){
+   ctx.save();
+   if('letterSpacing' in ctx)ctx.letterSpacing='1.2px';
    dedication.forEach((s,i)=>{
-    const y=dedication.length===1?1000:976+i*48;
-    line(s,y,31,'#d8cba5',serif,'400',680);
+    const y=dedication.length===1?1000:984+i*32;
+    line(s,y,20,'#c2b48e',serif,'400',680);
    });
+   ctx.restore();
   }
   line(GIFT.attribution,1083,22,'#d8cba5',serif);
   return true;
