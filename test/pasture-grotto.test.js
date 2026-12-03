@@ -37,9 +37,9 @@ test('first and repeated visit are separate; no stored email or personal story',
 test('both pasture entry pages load grotto before the resident app; no guest mount',()=>{
  for(const p of ['tonglu.html','pasture-live.html']){
   const h=read(p);
-  assert.ok(h.includes('/pasture-grotto.css?v=phase1'));
-  assert.ok(h.indexOf('/pasture-grotto.js?v=phase1')>=0);
-  assert.ok(h.indexOf('/pasture-grotto.js?v=phase1')<h.indexOf('/pasture-live.js?v=20261203grotto1'));
+  assert.ok(h.includes('/pasture-grotto.css?v='));
+  assert.ok(h.indexOf('/pasture-grotto.js?v=')>=0);
+  assert.ok(h.indexOf('/pasture-grotto.js?v=')<h.indexOf('/pasture-live.js?v=20261203grotto1'));
  }
  assert.match(read('pasture-live.js'),/function applyResident[^\n]*BudaoPastureGrotto\?\.mount\(resident\)/);
  const js=read('pasture-grotto.js');
@@ -48,4 +48,48 @@ test('both pasture entry pages load grotto before the resident app; no guest mou
  assert.match(js,/dialog\.addEventListener\('cancel'/);
  assert.match(read('pasture-grotto.css'),/prefers-reduced-motion:reduce/);
  assert.ok(read('pasture-grotto-chamber.svg').startsWith('<svg'));
+});
+
+test('Phase 02 chest matches cover geometry and is accessible on small screens',()=>{
+ for(const [w,h] of [[1440,900],[390,844],[844,390],[375,667],[768,1024]]){
+  const r=api.chestRect(w,h),scale=Math.max(w/480,h/300);
+  assert.equal(r.left+r.width/2,w/2);
+  assert.ok(Math.abs(r.top+r.height/2-(h/2+18*scale))<.001);
+  assert.ok(r.width>=44&&r.height>=44);
+ }
+ assert.equal(api.chestRect(0,900),null);
+});
+test('Treasure 001 is stable and does not reset its original discovery date',()=>{
+ const now='2026-12-03T02:00:00Z',later='2026-12-04T02:00:00Z';
+ const first=api.discoverTreasure(null,now);
+ assert.deepEqual(first,{treasureId:'001',firstDiscoveredAt:now});
+ assert.deepEqual(api.discoverTreasure(first,later),first);
+ assert.equal(api.discoverTreasure({treasureId:'001',firstDiscoveredAt:'invalid'},later).firstDiscoveredAt,later);
+ assert.equal(api.discoverTreasure({treasureId:'002',firstDiscoveredAt:now},later).firstDiscoveredAt,later);
+});
+test('Phase 02 is limited to one locally recorded gift with close and focus controls',()=>{
+ const js=read('pasture-grotto.js'),css=read('pasture-grotto.css');
+ assert.ok(js.includes('TREASURE · 001'));
+ assert.ok(js.includes('以赛亚书 43:4'));
+ assert.match(js,/chest\.addEventListener\('click',revealTreasure\)/);
+ assert.match(js,/if\(!treasure\.hidden\)hideTreasure\(true\);else close\(\)/);
+ assert.match(js,/chest\.inert=true/);
+ assert.match(css,/\.grotto-treasure\[hidden\]\{display:none\}/);
+ assert.ok(read('pasture-grotto-chamber-open.svg').startsWith('<svg'));
+ for(const p of ['tonglu.html','pasture-live.html']){
+  assert.ok(read(p).includes('/pasture-grotto.js?v=phase2-charter1'));
+  assert.ok(read(p).includes('/pasture-grotto.css?v=phase2-charter1'));
+ }
+});
+
+test('Charter v1: transparent Christian origin, voluntary reading, no sensitive inputs or new requests',()=>{
+ const js=read('pasture-grotto.js'),css=read('pasture-grotto.css');
+ assert.ok(js.indexOf('来自基督信仰的生命寄语 · 自由阅读')<js.indexOf('data-grotto-chest'));
+ assert.ok(js.includes('你的价值，不由成绩、别人的评价，或一次失败来决定。'));
+ assert.ok(js.includes('以赛亚书 43:4（节选） · 神向以色列表达珍爱的话语'));
+ assert.ok(js.includes('首次发现记录仅保存在此浏览器'));
+ assert.ok(js.includes('合上古卷'));
+ assert.equal((js.match(/fetch\(/g)||[]).length,1);
+ assert.ok(!/<input|<textarea|<form/.test(js));
+ assert.ok(css.includes('margin-block:auto'));
 });
