@@ -11,13 +11,15 @@ const path = require("node:path");
 const migrations = [
   "0001_stewardship_identity.sql",
   "0002_prayer_requests.sql",
-  "0003_prayer_rate_limits.sql"
+  "0003_prayer_rate_limits.sql",
+  "20261203_grotto_treasury.sql"
 ];
 const required = {
   prayer_requests: ["created_at", "status", "wants_reply", "completed_at"],
   prayer_audit_events: ["created_at", "event_type"],
   prayer_rate_limits: ["key_hash", "window_started_at", "count"],
-  stewardship_audit_events: ["created_at", "event_type"]
+  stewardship_audit_events: ["created_at", "event_type"],
+  grotto_treasury_drafts: ["id", "content", "state", "revision", "created_by", "updated_by", "created_at", "updated_at", "approved_by", "approved_at"]
 };
 
 function parseMigration(source) {
@@ -34,7 +36,7 @@ async function verify(sql) {
   const rows = await sql(
     "SELECT table_name,column_name FROM information_schema.columns " +
     "WHERE table_schema='public' AND table_name IN ('prayer_requests'," +
-    "'prayer_audit_events','prayer_rate_limits','stewardship_audit_events')"
+    "'prayer_audit_events','prayer_rate_limits','stewardship_audit_events','grotto_treasury_drafts')"
   );
   for (const table of tables) {
     const names = new Set(rows.filter(r => r.table_name === table).map(r => r.column_name));
