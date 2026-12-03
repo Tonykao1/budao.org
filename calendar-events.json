@@ -252,5 +252,15 @@
     "title": "花博园午间漫步",
     "status": "scheduled",
     "cancelCode": ""
+  },
+  {
+    "date": "2026-12-03",
+    "type": "pioneer",
+    "source": "tent",
+    "slot": "",
+    "routeId": "budao-leader-tony-2026-12-03-1536586acab4",
+    "title": "温榆河公园未来智谷",
+    "status": "scheduled",
+    "cancelCode": ""
   }
 ]
