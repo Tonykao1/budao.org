@@ -276,6 +276,7 @@
   async function signedIn(username) {
     leader = username;
     $("#leaderName").textContent = username;
+    const treasuryEntry=$("#grottoTreasuryEntry");if(treasuryEntry)treasuryEntry.hidden=username!=="tony";
     show(editorView);
     try {
       await loadRoutes();
