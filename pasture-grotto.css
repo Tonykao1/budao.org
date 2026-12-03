@@ -43,3 +43,25 @@
 .grotto-treasure{display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
 .grotto-treasure-paper{flex:none;margin-block:auto;overflow-wrap:anywhere}
 .grotto-treasure-paper .grotto-treasure-reflection,.grotto-treasure-paper .grotto-treasure-invitation{font-size:14px;line-height:1.8;color:#514b39}
+
+/* Phase 03: optional real-life invitation, no action state or completion tracking. */
+.grotto-live-invitation{margin:28px 0 20px;padding:19px 0 0;border-top:1px solid #ad9d78;text-align:center;color:#344e41}
+.grotto-treasure-paper .grotto-live-ritual{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:min(100%,310px);min-height:190px;box-sizing:border-box;margin:0 auto 18px;padding:10px 12px 16px;border:0;border-radius:0;background:transparent;color:#263d35;font:650 clamp(18px,4.6vw,23px)/1.45 system-ui,sans-serif;letter-spacing:.06em;box-shadow:none;text-align:center;touch-action:manipulation;overflow:visible}
+.grotto-live-jewel{position:relative;isolation:isolate;display:grid;place-items:center;width:132px;height:132px;margin:4px auto 9px;border-radius:50%;background:radial-gradient(circle,#2e4b53 0%,#192c3c 51%,#252c3c 70%,#4a4653 71%,transparent 73%);filter:drop-shadow(0 0 9px #fff2a0) drop-shadow(0 0 17px #8fe8f7aa);flex:none}
+.grotto-live-jewel::before{content:"";position:absolute;z-index:-1;inset:-15px;border-radius:50%;background:conic-gradient(from 20deg,#ff7c976b,#ffb14d65,#ffed7875,#7ce7a36e,#6ed9fd75,#a69eff6d,#e69bff6d,#ff7c976b);filter:blur(12px);pointer-events:none}
+.grotto-live-jewel svg{width:120px;height:120px;overflow:visible;filter:drop-shadow(0 0 4px #ffffffdf) drop-shadow(0 0 9px #9feaff80)}
+.grotto-live-ritual-en{font-size:10px;line-height:1.4;letter-spacing:.2em;font-weight:600;color:#4a5147}
+.grotto-treasure-paper .grotto-live-ritual:focus-visible{outline:2px solid #344e41;outline-offset:4px}
+.grotto-treasure-paper .grotto-live-ritual:active{transform:translateY(1px)}
+.grotto-live-body[hidden]{display:none}
+.grotto-live-reveal{animation:grotto-live-unveil .55s ease-out both}
+@keyframes grotto-live-unveil{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.grotto-treasure-paper .grotto-live-dismiss{min-height:44px;background:transparent;color:#344e41;border:0;text-decoration:underline;text-underline-offset:4px;font-size:12px;margin-top:4px}
+@media(prefers-reduced-motion:reduce){.grotto-live-reveal{animation:none}.grotto-treasure-paper .grotto-live-ritual:active{transform:none}}
+.grotto-live-body{padding:4px 8px 15px;text-align:center}
+.grotto-live-kicker{font-size:10px;letter-spacing:.18em;color:#716343}
+.grotto-live-body h3{font-size:18px;font-weight:500;margin:8px 0;color:#344e41}
+.grotto-treasure-paper .grotto-live-body p{font-size:14px;line-height:1.8;color:#514b39}
+.grotto-treasure-paper .grotto-live-body .grotto-live-freedom{font-size:12px;color:#65583e}
+.grotto-treasure-actions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.grotto-treasure-paper .grotto-treasure-leave{background:transparent;color:#344e41}
