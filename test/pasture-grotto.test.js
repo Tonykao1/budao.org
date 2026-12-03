@@ -77,8 +77,8 @@ test('Phase 02 is limited to one locally recorded gift with close and focus cont
  assert.match(css,/\.grotto-treasure\[hidden\]\{display:none\}/);
  assert.ok(read('pasture-grotto-chamber-open.svg').startsWith('<svg'));
  for(const p of ['tonglu.html','pasture-live.html']){
-  assert.ok(read(p).includes('/pasture-grotto.js?v=phase4-inscription4'));
-  assert.ok(read(p).includes('/pasture-grotto.css?v=phase4-inscription4'));
+  assert.ok(read(p).includes('/pasture-grotto.js?v=phase5-treasures1'));
+  assert.ok(read(p).includes('/pasture-grotto.css?v=phase5-treasures1'));
  }
 });
 
@@ -87,7 +87,7 @@ test('Charter v1: transparent Christian origin, voluntary reading, no sensitive 
  assert.ok(js.indexOf('来自基督信仰的生命寄语 · 自由阅读')<js.indexOf('data-grotto-chest'));
  assert.ok(js.includes('你的价值，不由成绩、别人的评价，或一次失败来决定。'));
  assert.ok(js.includes('以赛亚书 43:4（节选） · 神向以色列表达珍爱的话语'));
- assert.ok(js.includes('首次发现记录仅保存在此浏览器'));
+ assert.ok(js.includes('本次珍宝可反复阅读'));
  assert.ok(js.includes('合上古卷'));
  assert.equal((js.match(/fetch\(/g)||[]).length,1);
  assert.ok(!/<textarea|<form/.test(js)); assert.equal((js.match(/<input\b/g)||[]).length,2);
@@ -142,9 +142,9 @@ test('Phase 03: one treasure for the entire cave visit; changes only on successf
  assert.ok(reveal.includes('const invitation=liveForVisit;'));
  assert.ok(!reveal.includes('nextLiveInvitation('));
  assert.ok(!reveal.includes('invitationForVisit('));
- assert.equal((js.match(/liveForVisit=invitationForVisit\(state\.grottoVisitCount\)/g)||[]).length,1);
- assert.ok(js.includes('const state=visit();liveForVisit=invitationForVisit(state.grottoVisitCount)'));
- assert.ok(js.includes('controller=null;liveForVisit=null;stopAudio()'));
+ assert.equal((js.match(/currentTreasure=treasureForVisit\(state\.grottoVisitCount\)/g)||[]).length,1);
+ assert.ok(js.includes('const state=visit();currentTreasure=treasureForVisit(state.grottoVisitCount);liveForVisit=currentTreasure.live'));
+ assert.ok(js.includes('controller=null;liveForVisit=null;openedForVisit=false;stopAudio()'));
  assert.ok(js.includes('id="grotto-prism"'));
  assert.ok(js.includes('id="grotto-jewel-halo"'));
  assert.ok(css.includes('filter:drop-shadow(0 0 9px #fff2a0)'));
@@ -169,7 +169,7 @@ test('Phase 04: the same local portrait canvas includes every line and requires 
 });
 test('Phase 04: voluntary local PNG and copy, fallback, cleanup and no new tracking',()=>{
  const js=read('pasture-grotto.js'),css=read('pasture-grotto.css');
- for(const part of ['送出这份珍宝','保存珍宝卡','复制寄语','不需要对方注册','giftCanvas.toDataURL(\'image/png\')','navigator.clipboard.writeText(giftText(giftNames()))','giftTextNode.closest(\'details\').open=true','自动复制不可用','giftPanel.hidden=true','giftEpoch++','treasure.hidden=true;hideLive();hideGift()'])assert.ok(js.includes(part));
+ for(const part of ['送出这份珍宝','保存珍宝卡','复制寄语','不需要对方注册','giftCanvas.toDataURL(\'image/png\')','navigator.clipboard.writeText(giftText(giftNames(),currentTreasure))','giftTextNode.closest(\'details\').open=true','自动复制不可用','giftPanel.hidden=true','giftEpoch++','treasure.hidden=true;hideLive();hideGift()'])assert.ok(js.includes(part));
  assert.equal((js.match(/localStorage\.setItem\(/g)||[]).length,2);
  assert.equal((js.match(/fetch\(/g)||[]).length,1);
  assert.ok(!/<textarea|<form/.test(js)); assert.equal((js.match(/<input\b/g)||[]).length,2);
@@ -200,7 +200,7 @@ test('Phase 04: personalized image matches text and no names retained when close
  assert.ok(js.includes("giftFrom.addEventListener('input',refreshGift)"));assert.ok(js.includes("giftTo.addEventListener('input',refreshGift)"));
  assert.ok(js.includes("giftFrom.value='';giftTo.value='';"));assert.ok(js.includes('giftCanvas.width=900;giftReady=false;'));
  assert.ok(js.includes('giftCanvas.setAttribute(\'aria-label\',text)'));
- assert.ok(js.includes('drawGiftCard(giftCanvas,names)'));
+ assert.ok(js.includes('drawGiftCard(giftCanvas,names,currentTreasure)'));
  assert.ok(js.includes('姓名仅在当前页面用于制卡'));
  assert.equal((js.match(/autocomplete="off"/g)||[]).length,2);
  assert.ok(css.includes('.grotto-gift-line input'));
@@ -239,4 +239,46 @@ test('Phase 04: miniature inscription preserves the visual hierarchy and bottom 
   for(const row of inscription){assert.ok(row.font.includes('20px'));assert.ok(row.font.includes('Songti SC'));assert.ok(title.font.includes('Songti SC'));assert.ok(ref.font.includes('Songti SC'));assert.equal(row.color,'#c2b48e');assert.equal(row.spacing,'1.2px');assert.ok(row.y>ref.y+45&&row.y<foot.y-50);assert.ok(row.max<=680);}
   if(inscription.length===2)assert.equal(inscription[1].y-inscription[0].y,32);
  }
+});
+
+test('Phase 05: seven complete equal-weight treasures, stable within the same visit',()=>{
+ const ids=[],titles=[],refs=[];
+ for(let n=1;n<=7;n++){
+  const record=api.treasureForVisit(n);
+  ids.push(record.id);titles.push(record.gift.title);refs.push(record.gift.reference);
+  assert.ok(Object.isFrozen(record)&&Object.isFrozen(record.gift)&&Object.isFrozen(record.gift.lines));
+  assert.equal(record.opening.length,3);assert.equal(record.opening[2],record.gift.main);assert.equal(record.gift.lines.length,3);
+  assert.ok(record.reflection&&record.context&&record.invitation&&record.live.title&&record.live.body);
+  assert.equal(record.live.title,api.invitationForVisit(n).title);
+  for(let i=0;i<8;i++)assert.equal(api.treasureForVisit(n),record);
+  assert.equal(api.treasureForVisit(n+7),record);
+ }
+ assert.deepEqual(ids,['001','002','003','004','005','006','007']);assert.equal(new Set(titles).size,7);assert.equal(new Set(refs).size,7);
+ for(const bad of [0,-1,NaN,null,Infinity,1.5])assert.equal(api.treasureForVisit(bad).id,'001');
+});
+test('Phase 05: every gift uses its own title, message, verse, number and tiny optional inscription',()=>{
+ const calls=[];const g={addColorStop(){}};
+ const ctx={createLinearGradient:()=>g,createRadialGradient:()=>g,fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},closePath(){},fill(){},arc(){},save(){},restore(){},fillText(text,x,y,max){calls.push({text,x,y,max,font:this.font});}};
+ const canvas={getContext:()=>ctx};
+ for(let n=1;n<=7;n++){
+  const r=api.treasureForVisit(n);
+  for(const names of [{},{from:'青山'},{to:'故友'},{from:'青山',to:'故友'}]){
+   calls.length=0;assert.equal(api.drawGiftCard(canvas,names,r),true);
+   const text=api.giftText(names,r);
+   assert.ok(text.startsWith(r.gift.title));assert.ok(text.includes(r.gift.verse));assert.ok(text.includes(r.gift.reference));
+   assert.ok(!text.includes(r.context));
+   for(const line of text.split('\n').filter(Boolean))assert.ok(calls.some(c=>c.text===line));
+   assert.ok(calls[0].text.endsWith(r.id.split('').join(' ')));
+   for(const row of calls.filter(x=>x.text.endsWith('而留')||x.text.endsWith('谨赠')))assert.ok(row.font.includes('20px'));
+   assert.ok(calls.every(c=>c.x===450&&c.y>0&&c.y<1200&&c.max<=808));
+  }
+ }
+});
+test('Phase 05: the visit record drives all three surfaces, legacy first discovery is preserved',()=>{
+ const js=read('pasture-grotto.js');
+ for(const part of ['currentTreasure=treasureForVisit(state.grottoVisitCount)','liveForVisit=currentTreasure.live','renderTreasure(currentTreasure)','treasureHeading.textContent=record.gift.title','treasureVerse.textContent=record.gift.verse','treasureSource.textContent=record.gift.reference','giftText(names,currentTreasure)','drawGiftCard(giftCanvas,names,currentTreasure)','giftText(giftNames(),currentTreasure)','a.download=\'BUDAO-treasure-\'+currentTreasure.id+\'.png\'','if(currentTreasure.id===\'001\'&&!readTreasure())','openedForVisit=true','const found=openedForVisit','openedForVisit=false'])assert.ok(js.includes(part));
+ const reveal=js.slice(js.indexOf('function revealTreasure()'),js.indexOf('const key=KEY'));
+ assert.ok(!reveal.includes('treasureForVisit('));assert.ok(!reveal.includes('visit()'));
+ assert.equal((js.match(/localStorage\.setItem\(/g)||[]).length,2);
+ assert.equal((js.match(/fetch\(/g)||[]).length,1);
 });
