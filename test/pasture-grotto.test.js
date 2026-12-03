@@ -77,8 +77,8 @@ test('Phase 02 is limited to one locally recorded gift with close and focus cont
  assert.match(css,/\.grotto-treasure\[hidden\]\{display:none\}/);
  assert.ok(read('pasture-grotto-chamber-open.svg').startsWith('<svg'));
  for(const p of ['tonglu.html','pasture-live.html']){
-  assert.ok(read(p).includes('/pasture-grotto.js?v=phase4-give1'));
-  assert.ok(read(p).includes('/pasture-grotto.css?v=phase4-give1'));
+  assert.ok(read(p).includes('/pasture-grotto.js?v=phase4-dedication2'));
+  assert.ok(read(p).includes('/pasture-grotto.css?v=phase4-dedication2'));
  }
 });
 
@@ -90,7 +90,7 @@ test('Charter v1: transparent Christian origin, voluntary reading, no sensitive 
  assert.ok(js.includes('首次发现记录仅保存在此浏览器'));
  assert.ok(js.includes('合上古卷'));
  assert.equal((js.match(/fetch\(/g)||[]).length,1);
- assert.ok(!/<input|<textarea|<form/.test(js));
+ assert.ok(!/<textarea|<form/.test(js)); assert.equal((js.match(/<input\b/g)||[]).length,2);
  assert.ok(css.includes('margin-block:auto'));
 });
 
@@ -153,8 +153,8 @@ test('Phase 03: one treasure for the entire cave visit; changes only on successf
 
 test('Phase 04: public gift text is fixed, contextual and contains no resident or recipient details',()=>{
  const text=api.giftText();
- for(const phrase of ['生命的宝贵','你的生命何等宝贵。','不由成绩、别人的评价，','Because you are precious in my eyes.','以赛亚书 43:4（节选）','神向以色列表达珍爱的话语','来自 BUDAO 水帘洞的一份生命寄语'])assert.ok(text.includes(phrase));
- assert.equal(api.giftText(),text);
+ for(const phrase of ['生命的宝贵','你的生命何等宝贵。','不由成绩、别人的评价，','Because you are precious in my eyes.','以赛亚书 43:4（节选）','来自步道 budao.org 的一份生命寄语'])assert.ok(text.includes(phrase));
+ assert.equal(api.giftText(),text);assert.ok(!text.includes('神向以色列表达珍爱的话语'));
  assert.ok(!/https?:\/\/|@/.test(text));
 });
 test('Phase 04: the same local portrait canvas includes every line and requires no network',()=>{
@@ -169,10 +169,39 @@ test('Phase 04: the same local portrait canvas includes every line and requires 
 });
 test('Phase 04: voluntary local PNG and copy, fallback, cleanup and no new tracking',()=>{
  const js=read('pasture-grotto.js'),css=read('pasture-grotto.css');
- for(const part of ['送出这份珍宝','保存珍宝卡','复制寄语','不需要对方注册','giftCanvas.toDataURL(\'image/png\')','navigator.clipboard.writeText(giftText())','giftTextNode.closest(\'details\').open=true','自动复制不可用','giftPanel.hidden=true','giftEpoch++','treasure.hidden=true;hideLive();hideGift()'])assert.ok(js.includes(part));
+ for(const part of ['送出这份珍宝','保存珍宝卡','复制寄语','不需要对方注册','giftCanvas.toDataURL(\'image/png\')','navigator.clipboard.writeText(giftText(giftNames()))','giftTextNode.closest(\'details\').open=true','自动复制不可用','giftPanel.hidden=true','giftEpoch++','treasure.hidden=true;hideLive();hideGift()'])assert.ok(js.includes(part));
  assert.equal((js.match(/localStorage\.setItem\(/g)||[]).length,2);
  assert.equal((js.match(/fetch\(/g)||[]).length,1);
- assert.ok(!/<input|<textarea|<form/.test(js));
+ assert.ok(!/<textarea|<form/.test(js)); assert.equal((js.match(/<input\b/g)||[]).length,2);
  assert.ok(css.includes('.grotto-give [hidden]{display:none!important}'));
  assert.ok(css.includes('aspect-ratio:3/4'));
+});
+
+test('Phase 04: optional dedication supports all four combinations without blank labels',()=>{
+ const empty=api.giftText();assert.equal(api.giftText({from:' ',to:''}),empty);
+ assert.ok(!empty.includes('赠予：')&&!empty.includes('致：'));
+ const from=api.giftText({from:'同行者'});assert.ok(from.includes('赠予：同行者'));assert.ok(!from.includes('致：'));
+ const to=api.giftText({to:'朋友'});assert.ok(to.includes('致：朋友'));assert.ok(!to.includes('赠予：'));
+ const both=api.giftText({from:'同行者',to:'朋友'});assert.ok(both.includes('致：朋友\n赠予：同行者'));assert.ok(both.endsWith('来自步道 budao.org 的一份生命寄语'));
+ assert.equal(api.giftName('  A   B  '),'A B');assert.equal(Array.from(api.giftName('山'.repeat(50))).length,32);
+ assert.equal(api.giftName('A\nB'),'A B');assert.equal(api.giftName(null),'');
+ assert.equal(api.giftName('A\u202eB'),'A B');
+});
+test('Phase 04: personalized image matches text and no names retained when closed',()=>{
+ const calls=[];const g={addColorStop(){}};
+ const ctx={createLinearGradient:()=>g,createRadialGradient:()=>g,fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},closePath(){},fill(){},arc(){},save(){},restore(){},fillText(text,x,y,max){calls.push({text,x,y,max});}};
+ const canvas={getContext:()=>ctx};
+ for(const names of [{},{from:'A'},{to:'B'},{from:'A',to:'B'}]){
+  calls.length=0;assert.equal(api.drawGiftCard(canvas,names),true);
+  assert.deepEqual(calls.filter(x=>x.text.startsWith('致：')||x.text.startsWith('赠予：')).map(x=>x.text),api.giftDedication(names));
+  assert.ok(calls.every(x=>x.max<=808));
+ }
+ const js=read('pasture-grotto.js'),css=read('pasture-grotto.css');
+ assert.ok(js.includes("giftFrom.addEventListener('input',refreshGift)"));assert.ok(js.includes("giftTo.addEventListener('input',refreshGift)"));
+ assert.ok(js.includes("giftFrom.value='';giftTo.value='';"));assert.ok(js.includes('giftCanvas.width=900;giftReady=false;'));
+ assert.ok(js.includes('giftCanvas.setAttribute(\'aria-label\',text)'));
+ assert.ok(js.includes('drawGiftCard(giftCanvas,names)'));
+ assert.ok(js.includes('姓名仅在当前页面用于制卡'));
+ assert.equal((js.match(/autocomplete="off"/g)||[]).length,2);
+ assert.ok(css.includes('.grotto-gift-dedication input'));
 });
