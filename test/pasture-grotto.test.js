@@ -77,8 +77,8 @@ test('Phase 02 is limited to one locally recorded gift with close and focus cont
  assert.match(css,/\.grotto-treasure\[hidden\]\{display:none\}/);
  assert.ok(read('pasture-grotto-chamber-open.svg').startsWith('<svg'));
  for(const p of ['tonglu.html','pasture-live.html']){
-  assert.ok(read(p).includes('/pasture-grotto.js?v=phase4-dedication2'));
-  assert.ok(read(p).includes('/pasture-grotto.css?v=phase4-dedication2'));
+  assert.ok(read(p).includes('/pasture-grotto.js?v=phase4-inscription3'));
+  assert.ok(read(p).includes('/pasture-grotto.css?v=phase4-inscription3'));
  }
 });
 
@@ -153,7 +153,7 @@ test('Phase 03: one treasure for the entire cave visit; changes only on successf
 
 test('Phase 04: public gift text is fixed, contextual and contains no resident or recipient details',()=>{
  const text=api.giftText();
- for(const phrase of ['生命的宝贵','你的生命何等宝贵。','不由成绩、别人的评价，','Because you are precious in my eyes.','以赛亚书 43:4（节选）','来自步道 budao.org 的一份生命寄语'])assert.ok(text.includes(phrase));
+ for(const phrase of ['生命的宝贵','你的生命何等宝贵。','不由成绩、别人的评价，','Because you are precious in my eyes.','以赛亚书 43:4（节选）','步道 budao.org 敬呈一笺生命寄语'])assert.ok(text.includes(phrase));
  assert.equal(api.giftText(),text);assert.ok(!text.includes('神向以色列表达珍爱的话语'));
  assert.ok(!/https?:\/\/|@/.test(text));
 });
@@ -179,10 +179,10 @@ test('Phase 04: voluntary local PNG and copy, fallback, cleanup and no new track
 
 test('Phase 04: optional dedication supports all four combinations without blank labels',()=>{
  const empty=api.giftText();assert.equal(api.giftText({from:' ',to:''}),empty);
- assert.ok(!empty.includes('赠予：')&&!empty.includes('致：'));
- const from=api.giftText({from:'同行者'});assert.ok(from.includes('赠予：同行者'));assert.ok(!from.includes('致：'));
- const to=api.giftText({to:'朋友'});assert.ok(to.includes('致：朋友'));assert.ok(!to.includes('赠予：'));
- const both=api.giftText({from:'同行者',to:'朋友'});assert.ok(both.includes('致：朋友\n赠予：同行者'));assert.ok(both.endsWith('来自步道 budao.org 的一份生命寄语'));
+ assert.ok(!empty.includes('谨赠')&&!empty.includes('而留'));
+ const from=api.giftText({from:'同行者'});assert.ok(from.includes('同行者谨赠'));assert.ok(!from.includes('而留'));
+ const to=api.giftText({to:'朋友'});assert.ok(to.includes('为朋友而留'));assert.ok(!to.includes('谨赠'));
+ const both=api.giftText({from:'同行者',to:'朋友'});assert.ok(both.includes('为朋友而留\n同行者谨赠'));assert.ok(both.endsWith('步道 budao.org 敬呈一笺生命寄语'));
  assert.equal(api.giftName('  A   B  '),'A B');assert.equal(Array.from(api.giftName('山'.repeat(50))).length,32);
  assert.equal(api.giftName('A\nB'),'A B');assert.equal(api.giftName(null),'');
  assert.equal(api.giftName('A\u202eB'),'A B');
@@ -193,7 +193,7 @@ test('Phase 04: personalized image matches text and no names retained when close
  const canvas={getContext:()=>ctx};
  for(const names of [{},{from:'A'},{to:'B'},{from:'A',to:'B'}]){
   calls.length=0;assert.equal(api.drawGiftCard(canvas,names),true);
-  assert.deepEqual(calls.filter(x=>x.text.startsWith('致：')||x.text.startsWith('赠予：')).map(x=>x.text),api.giftDedication(names));
+  assert.deepEqual(calls.filter(x=>x.text.endsWith('而留')||x.text.endsWith('谨赠')).map(x=>x.text),api.giftDedication(names));
   assert.ok(calls.every(x=>x.max<=808));
  }
  const js=read('pasture-grotto.js'),css=read('pasture-grotto.css');
@@ -203,5 +203,25 @@ test('Phase 04: personalized image matches text and no names retained when close
  assert.ok(js.includes('drawGiftCard(giftCanvas,names)'));
  assert.ok(js.includes('姓名仅在当前页面用于制卡'));
  assert.equal((js.match(/autocomplete="off"/g)||[]).length,2);
- assert.ok(css.includes('.grotto-gift-dedication input'));
+ assert.ok(css.includes('.grotto-gift-line input'));
+});
+
+test('Phase 04: quiet inscription editor and unified antique-gold serif typography',()=>{
+ const js=read('pasture-grotto.js'),css=read('pasture-grotto.css');
+ const section=js.slice(js.indexOf('<section class="grotto-give">'),js.indexOf('<p class="grotto-treasure-note"'));
+ assert.ok(!section.includes('赠予人 · FROM')&&!section.includes('收礼人 · TO'));
+ assert.ok(section.includes('题写此卡')&&section.includes('题写完毕'));
+ assert.ok(section.includes('data-grotto-gift-dedication hidden'));
+ assert.ok(section.indexOf('<canvas')<section.indexOf('data-grotto-gift-inscribe'));
+ assert.ok(js.includes('giftEditor.hidden=!open'));
+ assert.ok(js.includes('giftInscription.hidden=open'));
+ assert.ok(js.includes("giftInscriptionDone.addEventListener('click',()=>setGiftEditor(false,true))"));
+ assert.ok(js.includes("giftStatus.textContent='';setGiftEditor(false);"));
+ assert.ok(js.includes("line(s,y,31,'#d8cba5',serif,'400',680)"));
+ assert.ok(js.includes("line(GIFT.attribution,1083,22,'#d8cba5',serif)"));
+ assert.ok(css.includes('border-bottom:1px solid #a99b75;border-radius:0;background:transparent'));
+ assert.ok(css.includes('font:inherit;text-align:center'));
+ const text=api.giftText({from:'青山',to:'故友'});
+ assert.ok(text.includes('为故友而留\n青山谨赠'));
+ assert.ok(text.endsWith('步道 budao.org 敬呈一笺生命寄语'));
 });
