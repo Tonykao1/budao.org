@@ -77,8 +77,8 @@ test('Phase 02 is limited to one locally recorded gift with close and focus cont
  assert.match(css,/\.grotto-treasure\[hidden\]\{display:none\}/);
  assert.ok(read('pasture-grotto-chamber-open.svg').startsWith('<svg'));
  for(const p of ['tonglu.html','pasture-live.html']){
-  assert.ok(read(p).includes('/pasture-grotto.js?v=phase4-inscription3'));
-  assert.ok(read(p).includes('/pasture-grotto.css?v=phase4-inscription3'));
+  assert.ok(read(p).includes('/pasture-grotto.js?v=phase4-inscription4'));
+  assert.ok(read(p).includes('/pasture-grotto.css?v=phase4-inscription4'));
  }
 });
 
@@ -217,11 +217,26 @@ test('Phase 04: quiet inscription editor and unified antique-gold serif typograp
  assert.ok(js.includes('giftInscription.hidden=open'));
  assert.ok(js.includes("giftInscriptionDone.addEventListener('click',()=>setGiftEditor(false,true))"));
  assert.ok(js.includes("giftStatus.textContent='';setGiftEditor(false);"));
- assert.ok(js.includes("line(s,y,31,'#d8cba5',serif,'400',680)"));
+ assert.ok(js.includes("line(s,y,20,'#c2b48e',serif,'400',680)"));
  assert.ok(js.includes("line(GIFT.attribution,1083,22,'#d8cba5',serif)"));
  assert.ok(css.includes('border-bottom:1px solid #a99b75;border-radius:0;background:transparent'));
  assert.ok(css.includes('font:inherit;text-align:center'));
  const text=api.giftText({from:'青山',to:'故友'});
  assert.ok(text.includes('为故友而留\n青山谨赠'));
  assert.ok(text.endsWith('步道 budao.org 敬呈一笺生命寄语'));
+});
+
+test('Phase 04: miniature inscription preserves the visual hierarchy and bottom whitespace',()=>{
+ const calls=[];const g={addColorStop(){}};
+ const ctx={letterSpacing:'0px',createLinearGradient:()=>g,createRadialGradient:()=>g,fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},closePath(){},fill(){},arc(){},save(){this.savedSpacing=this.letterSpacing},restore(){this.letterSpacing=this.savedSpacing},fillText(text,x,y,max){calls.push({text,x,y,max,font:this.font,color:this.fillStyle,spacing:this.letterSpacing});}};
+ const canvas={getContext:()=>ctx};
+ for(const names of [{},{from:'青山'},{to:'故友'},{from:'青山',to:'故友'},{from:'山'.repeat(32),to:'水'.repeat(32)}]){
+  calls.length=0;assert.equal(api.drawGiftCard(canvas,names),true);
+  const title=calls.find(x=>x.text==='生命的宝贵'),ref=calls.find(x=>x.text==='以赛亚书 43:4（节选）'),foot=calls.find(x=>x.text==='步道 budao.org 敬呈一笺生命寄语');
+  const inscription=calls.filter(x=>x.text.endsWith('而留')||x.text.endsWith('谨赠'));
+  assert.equal(inscription.length,api.giftDedication(names).length);
+  assert.equal(foot.y,1083);assert.equal(ref.y,923);assert.equal(foot.spacing,'0px');
+  for(const row of inscription){assert.ok(row.font.includes('20px'));assert.ok(row.font.includes('Songti SC'));assert.ok(title.font.includes('Songti SC'));assert.ok(ref.font.includes('Songti SC'));assert.equal(row.color,'#c2b48e');assert.equal(row.spacing,'1.2px');assert.ok(row.y>ref.y+45&&row.y<foot.y-50);assert.ok(row.max<=680);}
+  if(inscription.length===2)assert.equal(inscription[1].y-inscription[0].y,32);
+ }
 });
