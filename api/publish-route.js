@@ -17,6 +17,10 @@ module.exports = async function handler(request, response) {
     return require('./_security/tent-media-handler')(request, response);
   }
 
+  if (url.searchParams.get('service') === 'grotto-treasury') {
+    return require('./_security/grotto-treasury-handler')(request,response);
+  }
+
   const pathname = url.pathname;
   if (pathname === "/api/publish") {
     response.status(410).json({ ok: false, reason: "endpoint_disabled" });

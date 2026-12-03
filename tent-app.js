@@ -310,6 +310,7 @@
       // sees it; the server independently enforces steward authorization.
       const existingStewardLink = document.getElementById("pasture-steward-entry");
       if (existingStewardLink) existingStewardLink.remove();
+      document.getElementById("grotto-treasury-entry")?.remove();
       if (currentUserEmail === "tony") {
         const entrance = document.querySelector(".tent-entrance");
         if (entrance) {
@@ -319,6 +320,8 @@
           link.textContent = "牧场管家";
           link.style.cssText = "font-size:12px;color:inherit;opacity:.85;text-decoration:underline";
           entrance.appendChild(link);
+          const treasury=link.cloneNode(false);
+          treasury.id='grotto-treasury-entry';treasury.href='/grotto-treasury.html';treasury.textContent='珍宝库';entrance.appendChild(treasury);
         }
       }
       entryForm.reset();
