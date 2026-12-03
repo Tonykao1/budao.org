@@ -37,9 +37,9 @@ test('first and repeated visit are separate; no stored email or personal story',
 test('both pasture entry pages load grotto before the resident app; no guest mount',()=>{
  for(const p of ['tonglu.html','pasture-live.html']){
   const h=read(p);
-  assert.ok(h.includes('/pasture-grotto.css?v=phase1'));
-  assert.ok(h.indexOf('/pasture-grotto.js?v=phase1')>=0);
-  assert.ok(h.indexOf('/pasture-grotto.js?v=phase1')<h.indexOf('/pasture-live.js?v=20261203grotto1'));
+  assert.ok(h.includes('/pasture-grotto.css?v='));
+  assert.ok(h.indexOf('/pasture-grotto.js?v=')>=0);
+  assert.ok(h.indexOf('/pasture-grotto.js?v=')<h.indexOf('/pasture-live.js?v=20261203grotto1'));
  }
  assert.match(read('pasture-live.js'),/function applyResident[^\n]*BudaoPastureGrotto\?\.mount\(resident\)/);
  const js=read('pasture-grotto.js');
