@@ -55,7 +55,7 @@ function makeHandler(deps={}){
         if(view!=='residents')return reply(400,{ok:false,reason:'invalid_view'});
         // Both queries project only explicitly permitted fields; card ledger is authoritative.
         const stats=(await q("SELECT count(*)::int AS total,count(*) FILTER(WHERE status='ACTIVE')::int AS active,count(*) FILTER(WHERE created_at >= date_trunc('day',now() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai')::int AS today,count(*) FILTER(WHERE created_at >= now()-interval '7 days')::int AS recent,(SELECT count(*)::int FROM pasture_sheep) AS sheep,(SELECT count(*)::int FROM pasture_cards WHERE status='ACTIVATED') AS cards FROM pasture_users"))[0];
-        const rows=await q("SELECT u.id,u.email_masked AS \"emailMasked\",u.status,u.created_at AS \"createdAt\",EXISTS(SELECT 1 FROM pasture_sheep s WHERE s.user_id=u.id) AS \"hasSheep\",EXISTS(SELECT 1 FROM pasture_cards c WHERE c.user_id=u.id AND c.status='ACTIVATED') AS \"cardActivated\" FROM pasture_users u ORDER BY u.created_at DESC,u.id DESC LIMIT 50 OFFSET $1",[(page-1)*50]);
+        const rows=await q("SELECT u.id,u.email_masked AS \"emailMasked\",u.status,u.created_at AS \"createdAt\",EXISTS(SELECT 1 FROM pasture_sheep s WHERE s.user_id=u.id) AS \"hasSheep\",EXISTS(SELECT 1 FROM pasture_cards c WHERE c.activated_by_user_id=u.id AND c.status='ACTIVATED') AS \"cardActivated\" FROM pasture_users u ORDER BY u.created_at DESC,u.id DESC LIMIT 50 OFFSET $1",[(page-1)*50]);
         let subscriptions=null;
         if(env.PASTURE_MAIL_CONSENT_ENABLED==='1'){
           try{
