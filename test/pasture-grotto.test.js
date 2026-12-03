@@ -77,8 +77,8 @@ test('Phase 02 is limited to one locally recorded gift with close and focus cont
  assert.match(css,/\.grotto-treasure\[hidden\]\{display:none\}/);
  assert.ok(read('pasture-grotto-chamber-open.svg').startsWith('<svg'));
  for(const p of ['tonglu.html','pasture-live.html']){
-  assert.ok(read(p).includes('/pasture-grotto.js?v=phase3-ritual2'));
-  assert.ok(read(p).includes('/pasture-grotto.css?v=phase3-ritual2'));
+  assert.ok(read(p).includes('/pasture-grotto.js?v=phase3-prism3'));
+  assert.ok(read(p).includes('/pasture-grotto.css?v=phase3-prism3'));
  }
 });
 
@@ -118,8 +118,35 @@ test('Phase 03: centered rainbow ritual, direct return and freedom without track
  assert.ok(!js.slice(js.indexOf('function nextLiveInvitation'),js.indexOf('function chestRect')).includes('Math.random'));
  assert.ok(js.includes("treasureLeave.addEventListener('click',close)"));
  assert.ok(css.includes('.grotto-live-ritual:focus-visible'));
- assert.ok(css.includes('linear-gradient(115deg,#efaeaa'));
- assert.ok(css.includes('margin:0 auto 16px'));
+ assert.ok(css.includes('conic-gradient(from 20deg'));
+ assert.ok(css.includes('margin:0 auto 18px'));
  assert.ok(css.includes('.grotto-live-body[hidden]{display:none}'));
  assert.ok(css.includes('.grotto-live-reveal{animation:none}'));
+});
+
+test('Phase 03: one treasure for the entire cave visit; changes only on successful re-entry',()=>{
+ let state=null;
+ const titles=[];
+ for(let i=0;i<8;i++){
+  state=api.nextVisit(state,'2026-12-03T10:00:00Z');
+  const first=api.invitationForVisit(state.grottoVisitCount);
+  for(let click=0;click<12;click++)assert.deepEqual(api.invitationForVisit(state.grottoVisitCount),first);
+  titles.push(first.title);
+ }
+ assert.equal(new Set(titles.slice(0,7)).size,7);
+ assert.equal(titles[7],titles[0]);
+ for(const invalid of [null,0,-1,NaN,1.5,Infinity])assert.equal(api.invitationForVisit(invalid).index,0);
+ const js=read('pasture-grotto.js'),css=read('pasture-grotto.css');
+ const reveal=js.slice(js.indexOf('function revealLive()'),js.indexOf('let busy=false'));
+ assert.ok(reveal.includes('!liveForVisit||!liveInvitation.hidden'));
+ assert.ok(reveal.includes('const invitation=liveForVisit;'));
+ assert.ok(!reveal.includes('nextLiveInvitation('));
+ assert.ok(!reveal.includes('invitationForVisit('));
+ assert.equal((js.match(/liveForVisit=invitationForVisit\(state\.grottoVisitCount\)/g)||[]).length,1);
+ assert.ok(js.includes('const state=visit();liveForVisit=invitationForVisit(state.grottoVisitCount)'));
+ assert.ok(js.includes('controller=null;liveForVisit=null;stopAudio()'));
+ assert.ok(js.includes('id="grotto-prism"'));
+ assert.ok(js.includes('id="grotto-jewel-halo"'));
+ assert.ok(css.includes('filter:drop-shadow(0 0 9px #fff2a0)'));
+ assert.ok(css.includes('filter:blur(12px)'));
 });
