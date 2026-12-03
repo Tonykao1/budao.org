@@ -80,3 +80,11 @@
 .grotto-treasure-paper .grotto-gift-actions button{font-size:12px;padding:9px 12px;margin:0;min-height:44px}
 .grotto-treasure-paper .grotto-gift-actions button:last-child{background:transparent;color:#344e41}
 .grotto-treasure-paper .grotto-gift-actions button:disabled{opacity:.5;cursor:not-allowed}
+
+/* Local dedication fields. Empty values do not appear in the exported card. */
+.grotto-gift-dedication{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:320px;margin:16px auto 8px;text-align:left}
+.grotto-gift-dedication label{min-width:0;font:600 11px/1.5 system-ui,sans-serif;letter-spacing:.06em;color:#344e41}
+.grotto-gift-dedication input{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:44px;margin-top:5px;padding:8px;border:1px solid #a99b75;border-radius:3px;background:#f4e9cc;color:#344e41;font:16px/1.4 system-ui,sans-serif}
+.grotto-gift-dedication input:focus-visible{outline:2px solid #344e41;outline-offset:2px}
+.grotto-treasure-paper .grotto-gift-dedication p{grid-column:1/-1;margin:0;font-size:11px;line-height:1.7;color:#65583e}
+@media(max-width:360px){.grotto-gift-dedication{grid-template-columns:1fr}}
