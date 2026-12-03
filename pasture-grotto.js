@@ -1,4 +1,4 @@
-/* BUDAO Hidden Grotto · Phases 1–3. No external media, dependencies or server writes. */
+/* BUDAO Hidden Grotto · Phases 1–4. No external media, dependencies or server writes. */
 (function(root,factory){
  const api=factory();
  if(typeof module==='object'&&module.exports)module.exports=api;
@@ -36,6 +36,45 @@
   const index=Number.isSafeInteger(visitCount)&&visitCount>=1?(visitCount-1)%LIVE_INVITATIONS.length:0;
   return {index,...LIVE_INVITATIONS[index]};
  }
+ // Phase 04. A fixed, public gift: no recipient, identifier, tracking link or network request.
+ const GIFT=Object.freeze({
+  title:'生命的宝贵',
+  main:'你的生命何等宝贵。',
+  lines:Object.freeze(['你的价值，','不由成绩、别人的评价，','或一次失败来决定。']),
+  verse:'Because you are precious in my eyes.',
+  reference:'以赛亚书 43:4（节选）',
+  context:'神向以色列表达珍爱的话语',
+  attribution:'来自 BUDAO 水帘洞的一份生命寄语'
+ });
+ function giftText(){return [GIFT.title,'',GIFT.main,...GIFT.lines,'',GIFT.verse,GIFT.reference,GIFT.context,'',GIFT.attribution].join('\n')}
+ function drawGiftCard(canvas){
+  canvas.width=900;canvas.height=1200;
+  const ctx=canvas.getContext('2d');if(!ctx)return false;
+  const bg=ctx.createLinearGradient(0,0,900,1200);bg.addColorStop(0,'#142d32');bg.addColorStop(.6,'#284640');bg.addColorStop(1,'#122e34');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,900,1200);
+  const halo=ctx.createRadialGradient(450,234,8,450,234,252);halo.addColorStop(0,'#c9e5cc66');halo.addColorStop(.45,'#9cbbab28');halo.addColorStop(1,'#9cbbab00');ctx.fillStyle=halo;ctx.fillRect(0,0,900,490);
+  ctx.strokeStyle='#c7b98b';ctx.lineWidth=2;ctx.strokeRect(46,46,808,1108);
+  ctx.strokeStyle='#c7b98b55';ctx.lineWidth=1;ctx.strokeRect(60,60,780,1080);
+  const serif='"Songti SC","Noto Serif CJK SC","STSong","SimSun",serif',sans='"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+  function line(text,y,size,color,font=serif,weight='400',max=732){ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=color;ctx.font=weight+' '+size+'px '+font;ctx.fillText(text,450,y,max)}
+  function rule(y){ctx.beginPath();ctx.moveTo(275,y);ctx.lineTo(625,y);ctx.strokeStyle='#d3c69b88';ctx.lineWidth=1;ctx.stroke()}
+  function poly(points,fill){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle='#ffffdf99';ctx.lineWidth=1.2;ctx.stroke()}
+  line('B U D A O   ·   T R E A S U R E   0 0 1',108,22,'#d3c69b', 'Georgia,serif');
+  ctx.beginPath();ctx.arc(450,236,90,0,Math.PI*2);ctx.strokeStyle='#d3c69b77';ctx.stroke();
+  const prism=ctx.createLinearGradient(392,170,508,300);['#efaeaa','#f2c49b','#f3e1a4','#c7e3b9','#b3dcd9','#bfc8e9','#e1c0e2'].forEach((color,i)=>prism.addColorStop(i/6,color));
+  ctx.save();ctx.shadowColor='#dafaff';ctx.shadowBlur=26;poly([[450,163],[503,205],[503,265],[450,309],[397,265],[397,205]],prism);ctx.restore();
+  poly([[450,163],[450,215],[397,205]],'#ffe3ab');poly([[450,163],[503,205],[450,215]],'#e5b8f4');poly([[397,205],[450,215],[425,265],[397,265]],'#d6ba8f');poly([[503,205],[450,215],[475,265],[503,265]],'#a5b9e9');poly([[450,215],[475,265],[450,309],[425,265]],'#caf4e4');
+  line(GIFT.title,377,42,'#d8cba5',serif);
+  rule(433);
+  line(GIFT.main,509,62,'#fff7df',serif,'600');
+  GIFT.lines.forEach((s,i)=>line(s,610+i*65,39,'#e8e3ce'));
+  rule(809);
+  line(GIFT.verse,870,27,'#f4e9cb','Georgia,serif','italic');
+  line(GIFT.reference,923,27,'#d8cba5',sans);
+  line(GIFT.context,966,22,'#b9c9bd',sans);
+  line(GIFT.attribution,1083,22,'#d8cba5',sans);
+  return true;
+ }
  function chestRect(width,height){
   if(!(width>0&&height>0))return null;
   // Match the centered 480×300 SVG, rendered using background-size:cover.
@@ -64,11 +103,47 @@
   entrance.type='button';entrance.className='grotto-entrance';entrance.setAttribute('aria-label','探索瀑布');
   const dialog=document.createElement('dialog');
   dialog.className='grotto-chamber';dialog.setAttribute('aria-labelledby','grotto-heading');
-  dialog.innerHTML='<div class="grotto-scene" aria-hidden="true"></div><div class="grotto-water" aria-hidden="true"></div><section class="grotto-words"><h1 id="grotto-heading">水帘洞</h1><span>HIDDEN GROTTO</span><p class="grotto-purpose">来自基督信仰的生命寄语 · 自由阅读</p><p data-grotto-welcome hidden>你发现了一处隐藏之地。<br>有些珍宝，等待被寻见。</p></section><button type="button" class="grotto-chest" data-grotto-chest aria-label="开启木匣" aria-expanded="false" aria-controls="grotto-treasure001"></button><section id="grotto-treasure001" class="grotto-treasure" aria-labelledby="grotto-treasure-heading" hidden><div class="grotto-treasure-paper"><span class="grotto-treasure-no">TREASURE · 001</span><h2 id="grotto-treasure-heading" tabindex="-1">生命的宝贵</h2><p>你来到这里，寻找珍宝。<br>愿有一天，你也发现，<br><strong>你的生命何等宝贵。</strong></p><p class="grotto-treasure-reflection">你的价值，不由成绩、别人的评价，或一次失败来决定。</p><blockquote lang="en">Because you are precious in my eyes.</blockquote><p class="grotto-treasure-source">以赛亚书 43:4（节选） · 神向以色列表达珍爱的话语</p><p class="grotto-treasure-invitation">今天，愿你珍惜自己的生命，也珍惜身边每一个人。</p><section class="grotto-live-invitation"><button type="button" class="grotto-live-ritual" data-grotto-live-trigger aria-controls="grotto-live-message" aria-expanded="false"><span class="grotto-live-jewel" aria-hidden="true"><svg viewBox="0 0 120 120" focusable="false"><defs><linearGradient id="grotto-prism" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9eb7"/><stop offset=".16" stop-color="#ffc27b"/><stop offset=".33" stop-color="#fff3a0"/><stop offset=".5" stop-color="#85f5b8"/><stop offset=".66" stop-color="#7ceaff"/><stop offset=".83" stop-color="#aeb8ff"/><stop offset="1" stop-color="#eaa5ff"/></linearGradient><radialGradient id="grotto-jewel-halo"><stop stop-color="#edffff" stop-opacity=".8"/><stop offset=".45" stop-color="#9fddff" stop-opacity=".35"/><stop offset="1" stop-color="#9fddff" stop-opacity="0"/></radialGradient></defs><circle cx="60" cy="60" r="56" fill="url(#grotto-jewel-halo)"/><circle cx="60" cy="60" r="45" fill="none" stroke="#f9e7b2" stroke-opacity=".52" stroke-width=".7"/><circle cx="60" cy="60" r="50" fill="none" stroke="#e1d8ff" stroke-opacity=".35" stroke-width=".6"/><path d="M60 17 89 41 89 77 60 103 31 77 31 41Z" fill="url(#grotto-prism)" stroke="#fffce9" stroke-width="1.2"/><path d="M60 17 60 45 31 41Z" fill="#ffe8ad" fill-opacity=".87"/><path d="M60 17 89 41 60 45Z" fill="#ffc1e7" fill-opacity=".78"/><path d="M31 41 60 45 46 77 31 77Z" fill="#f6b475" fill-opacity=".66"/><path d="M89 41 60 45 74 77 89 77Z" fill="#a5b7ff" fill-opacity=".7"/><path d="M60 45 74 77 60 103 46 77Z" fill="#c2fff2" fill-opacity=".86"/><path d="M31 77 46 77 60 103Z" fill="#8be5af" fill-opacity=".76"/><path d="M89 77 74 77 60 103Z" fill="#c1a2f5" fill-opacity=".8"/><path d="M60 17V45L31 41M60 45 89 41M60 45 46 77H31M60 45 74 77H89M46 77 60 103 74 77" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width=".8"/><path d="M60 35 63 43 72 45 63 48 60 56 57 48 48 45 57 43Z" fill="#fff"/><path d="M18 30 20 35 25 37 20 39 18 44 16 39 11 37 16 35ZM100 76 102 82 108 84 102 86 100 92 98 86 92 84 98 82Z" fill="#fff3cf"/></svg></span><span>将珍宝带回生活</span><span class="grotto-live-ritual-en" lang="en">LIVE THE TREASURE</span></button><div id="grotto-live-message" class="grotto-live-body" data-grotto-live hidden><div class="grotto-live-message" aria-live="polite" aria-atomic="true"><span class="grotto-live-kicker">LIVE · 活出</span><h3 data-grotto-live-title></h3><p data-grotto-live-text></p></div><p class="grotto-live-freedom">不必现在去做，也不必回来汇报。你可以自由选择，不需要证明什么。</p><button type="button" class="grotto-live-dismiss" data-grotto-live-dismiss>收起寄语</button></div></section><p class="grotto-treasure-note" data-grotto-treasure-note></p><div class="grotto-treasure-actions"><button type="button" data-grotto-treasure-back>合上古卷</button><button type="button" class="grotto-treasure-leave" data-grotto-treasure-leave>返回牧场</button></div></div></section><div class="grotto-controls"><button type="button" data-grotto-sound aria-pressed="false">环境声：关</button><button type="button" data-grotto-exit autofocus>沿原路离开</button></div>';
+  dialog.innerHTML='<div class="grotto-scene" aria-hidden="true"></div><div class="grotto-water" aria-hidden="true"></div><section class="grotto-words"><h1 id="grotto-heading">水帘洞</h1><span>HIDDEN GROTTO</span><p class="grotto-purpose">来自基督信仰的生命寄语 · 自由阅读</p><p data-grotto-welcome hidden>你发现了一处隐藏之地。<br>有些珍宝，等待被寻见。</p></section><button type="button" class="grotto-chest" data-grotto-chest aria-label="开启木匣" aria-expanded="false" aria-controls="grotto-treasure001"></button><section id="grotto-treasure001" class="grotto-treasure" aria-labelledby="grotto-treasure-heading" hidden><div class="grotto-treasure-paper"><span class="grotto-treasure-no">TREASURE · 001</span><h2 id="grotto-treasure-heading" tabindex="-1">生命的宝贵</h2><p>你来到这里，寻找珍宝。<br>愿有一天，你也发现，<br><strong>你的生命何等宝贵。</strong></p><p class="grotto-treasure-reflection">你的价值，不由成绩、别人的评价，或一次失败来决定。</p><blockquote lang="en">Because you are precious in my eyes.</blockquote><p class="grotto-treasure-source">以赛亚书 43:4（节选） · 神向以色列表达珍爱的话语</p><p class="grotto-treasure-invitation">今天，愿你珍惜自己的生命，也珍惜身边每一个人。</p><section class="grotto-live-invitation"><button type="button" class="grotto-live-ritual" data-grotto-live-trigger aria-controls="grotto-live-message" aria-expanded="false"><span class="grotto-live-jewel" aria-hidden="true"><svg viewBox="0 0 120 120" focusable="false"><defs><linearGradient id="grotto-prism" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9eb7"/><stop offset=".16" stop-color="#ffc27b"/><stop offset=".33" stop-color="#fff3a0"/><stop offset=".5" stop-color="#85f5b8"/><stop offset=".66" stop-color="#7ceaff"/><stop offset=".83" stop-color="#aeb8ff"/><stop offset="1" stop-color="#eaa5ff"/></linearGradient><radialGradient id="grotto-jewel-halo"><stop stop-color="#edffff" stop-opacity=".8"/><stop offset=".45" stop-color="#9fddff" stop-opacity=".35"/><stop offset="1" stop-color="#9fddff" stop-opacity="0"/></radialGradient></defs><circle cx="60" cy="60" r="56" fill="url(#grotto-jewel-halo)"/><circle cx="60" cy="60" r="45" fill="none" stroke="#f9e7b2" stroke-opacity=".52" stroke-width=".7"/><circle cx="60" cy="60" r="50" fill="none" stroke="#e1d8ff" stroke-opacity=".35" stroke-width=".6"/><path d="M60 17 89 41 89 77 60 103 31 77 31 41Z" fill="url(#grotto-prism)" stroke="#fffce9" stroke-width="1.2"/><path d="M60 17 60 45 31 41Z" fill="#ffe8ad" fill-opacity=".87"/><path d="M60 17 89 41 60 45Z" fill="#ffc1e7" fill-opacity=".78"/><path d="M31 41 60 45 46 77 31 77Z" fill="#f6b475" fill-opacity=".66"/><path d="M89 41 60 45 74 77 89 77Z" fill="#a5b7ff" fill-opacity=".7"/><path d="M60 45 74 77 60 103 46 77Z" fill="#c2fff2" fill-opacity=".86"/><path d="M31 77 46 77 60 103Z" fill="#8be5af" fill-opacity=".76"/><path d="M89 77 74 77 60 103Z" fill="#c1a2f5" fill-opacity=".8"/><path d="M60 17V45L31 41M60 45 89 41M60 45 46 77H31M60 45 74 77H89M46 77 60 103 74 77" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width=".8"/><path d="M60 35 63 43 72 45 63 48 60 56 57 48 48 45 57 43Z" fill="#fff"/><path d="M18 30 20 35 25 37 20 39 18 44 16 39 11 37 16 35ZM100 76 102 82 108 84 102 86 100 92 98 86 92 84 98 82Z" fill="#fff3cf"/></svg></span><span>将珍宝带回生活</span><span class="grotto-live-ritual-en" lang="en">LIVE THE TREASURE</span></button><div id="grotto-live-message" class="grotto-live-body" data-grotto-live hidden><div class="grotto-live-message" aria-live="polite" aria-atomic="true"><span class="grotto-live-kicker">LIVE · 活出</span><h3 data-grotto-live-title></h3><p data-grotto-live-text></p></div><p class="grotto-live-freedom">不必现在去做，也不必回来汇报。你可以自由选择，不需要证明什么。</p><button type="button" class="grotto-live-dismiss" data-grotto-live-dismiss>收起寄语</button></div></section><section class="grotto-give"><button type="button" class="grotto-give-trigger" data-grotto-give-trigger aria-expanded="false" aria-controls="grotto-gift-card"><span aria-hidden="true">✧</span> 送出这份珍宝<span class="grotto-give-en" lang="en">GIVE THE TREASURE</span></button><div id="grotto-gift-card" data-grotto-gift hidden><canvas class="grotto-gift-canvas" width="900" height="1200" role="img" aria-label="珍宝卡：生命的宝贵"></canvas><p class="grotto-gift-hint">送给你熟悉的人，或留给自己。不需要对方注册，也不需要回应。</p><details class="grotto-gift-text"><summary>文字版寄语</summary><p data-grotto-gift-text tabindex="-1"></p></details><div class="grotto-gift-actions"><button type="button" data-grotto-gift-save>保存珍宝卡</button><button type="button" data-grotto-gift-copy>复制寄语</button><button type="button" data-grotto-gift-close>收起</button></div><p class="grotto-gift-status" data-grotto-gift-status role="status"></p></div></section><p class="grotto-treasure-note" data-grotto-treasure-note></p><div class="grotto-treasure-actions"><button type="button" data-grotto-treasure-back>合上古卷</button><button type="button" class="grotto-treasure-leave" data-grotto-treasure-leave>返回牧场</button></div></div></section><div class="grotto-controls"><button type="button" data-grotto-sound aria-pressed="false">环境声：关</button><button type="button" data-grotto-exit autofocus>沿原路离开</button></div>';
   const welcome=dialog.querySelector('[data-grotto-welcome]'),exit=dialog.querySelector('[data-grotto-exit]'),sound=dialog.querySelector('[data-grotto-sound]');
   const chest=dialog.querySelector('[data-grotto-chest]'),treasure=dialog.querySelector('.grotto-treasure'),treasureHeading=dialog.querySelector('#grotto-treasure-heading'),treasureBack=dialog.querySelector('[data-grotto-treasure-back]'),treasureNote=dialog.querySelector('[data-grotto-treasure-note]');
   const liveInvitation=dialog.querySelector('[data-grotto-live]'),treasureLeave=dialog.querySelector('[data-grotto-treasure-leave]');
   const liveTrigger=dialog.querySelector('[data-grotto-live-trigger]'),liveTitle=dialog.querySelector('[data-grotto-live-title]'),liveText=dialog.querySelector('[data-grotto-live-text]'),liveDismiss=dialog.querySelector('[data-grotto-live-dismiss]');
+  const giftTrigger=dialog.querySelector('[data-grotto-give-trigger]'),giftPanel=dialog.querySelector('[data-grotto-gift]'),giftCanvas=dialog.querySelector('.grotto-gift-canvas'),giftCopy=dialog.querySelector('[data-grotto-gift-copy]'),giftSave=dialog.querySelector('[data-grotto-gift-save]'),giftClose=dialog.querySelector('[data-grotto-gift-close]'),giftTextNode=dialog.querySelector('[data-grotto-gift-text]'),giftStatus=dialog.querySelector('[data-grotto-gift-status]');
+  giftTextNode.textContent=giftText();giftCanvas.setAttribute('aria-label',giftText());
+  let giftReady=false,giftEpoch=0;
+  function hideGift(restoreFocus=false){
+   giftEpoch++;giftPanel.hidden=true;giftTrigger.setAttribute('aria-expanded','false');giftStatus.textContent='';
+   if(restoreFocus)giftTrigger.focus({preventScroll:true});
+  }
+  function showGift(){
+   if(disposed||!dialog.open||treasure.hidden)return;
+   if(!giftPanel.hidden){hideGift(true);return}
+   giftPanel.hidden=false;giftTrigger.setAttribute('aria-expanded','true');
+   try{giftReady=drawGiftCard(giftCanvas)}catch(_){giftReady=false}
+   giftCanvas.hidden=!giftReady;giftSave.disabled=!giftReady;
+   giftStatus.textContent=giftReady?'':'此设备暂不能生成图片，仍可复制文字寄语。';
+  }
+  function saveGift(){
+   if(!giftReady||giftPanel.hidden||!dialog.open)return;
+   try{
+    const a=document.createElement('a');a.href=giftCanvas.toDataURL('image/png');a.download='BUDAO-treasure-001.png';document.body.append(a);a.click();a.remove();
+    giftStatus.textContent='已请求保存 PNG；如浏览器打开预览，可长按图片保存。';
+   }catch(_){giftStatus.textContent='此设备暂不能保存图片，可复制文字寄语。'}
+  }
+  async function copyGift(){
+   if(giftPanel.hidden||!dialog.open)return;
+   const epoch=giftEpoch;
+   try{
+    await navigator.clipboard.writeText(giftText());
+    if(epoch===giftEpoch&&!giftPanel.hidden)giftStatus.textContent='寄语已复制。';
+   }catch(_){
+    if(epoch!==giftEpoch||giftPanel.hidden)return;
+    giftTextNode.closest('details').open=true;giftTextNode.focus();
+    const selection=window.getSelection?.();
+    if(selection){const range=document.createRange();range.selectNodeContents(giftTextNode);selection.removeAllRanges();selection.addRange(range)}
+    giftStatus.textContent='自动复制不可用，请长按或使用系统复制功能。';
+   }
+  }
   let liveForVisit=null;
   function hideLive(restoreFocus=false){
    liveInvitation.hidden=true;liveInvitation.classList.remove('grotto-live-reveal');liveTrigger.setAttribute('aria-expanded','false');
@@ -96,7 +171,7 @@
    chest.setAttribute('aria-label',found?'再次阅读珍宝':'开启木匣');
   }
   function hideTreasure(restoreFocus=false){
-   treasure.hidden=true;hideLive();chest.inert=false;dialog.querySelector('.grotto-controls').inert=false;chest.setAttribute('aria-expanded','false');
+   treasure.hidden=true;hideLive();hideGift();chest.inert=false;dialog.querySelector('.grotto-controls').inert=false;chest.setAttribute('aria-expanded','false');
    if(restoreFocus&&dialog.open)chest.focus({preventScroll:true});
   }
   function revealTreasure(){
@@ -104,7 +179,7 @@
    sessionTreasure=discoverTreasure(readTreasure(),new Date().toISOString());
    let saved=false;
    try{localStorage.setItem(treasureKey,JSON.stringify(sessionTreasure));saved=true}catch(_){}
-   refreshTreasure();hideLive();treasure.hidden=false;treasure.scrollTop=0;
+   refreshTreasure();hideLive();treasure.hidden=false;hideGift();treasure.scrollTop=0;
    treasureNote.textContent=saved?'首次发现记录仅保存在此浏览器。你可以随时回来阅读。':'你可以再次打开木匣阅读；当前浏览器未能保存发现记录。';
    chest.setAttribute('aria-expanded','true');
    chest.inert=true;dialog.querySelector('.grotto-controls').inert=true;
@@ -177,6 +252,10 @@
   treasureLeave.addEventListener('click',close);
   liveTrigger.addEventListener('click',revealLive);
   liveDismiss.addEventListener('click',()=>hideLive(true));
+  giftTrigger.addEventListener('click',showGift);
+  giftClose.addEventListener('click',()=>hideGift(true));
+  giftSave.addEventListener('click',saveGift);
+  giftCopy.addEventListener('click',copyGift);
   dialog.addEventListener('cancel',e=>{e.preventDefault();if(!treasure.hidden)hideTreasure(true);else close()});
   dialog.addEventListener('close',()=>{hideTreasure();stopAudio();dialog.classList.remove('grotto-entering');if(!disposed)entrance.focus({preventScroll:true})});
   sound.addEventListener('click',startAudio);
@@ -186,5 +265,5 @@
   document.body.append(entrance,dialog);layout();
   instance={id,destroy(){disposed=true;close();window.removeEventListener('resize',layout);document.removeEventListener('visibilitychange',visibility);entrance.remove();dialog.remove();instance=null}};
  }
- return Object.freeze({mount,entranceRect,chestRect,discoverTreasure,nextVisit,eligible,nextLiveInvitation,invitationForVisit});
+ return Object.freeze({mount,entranceRect,chestRect,discoverTreasure,nextVisit,eligible,nextLiveInvitation,invitationForVisit,giftText,drawGiftCard});
 });
