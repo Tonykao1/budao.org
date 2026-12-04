@@ -715,3 +715,16 @@ body.campfire-page { margin:0; background:var(--fire-bg); color:var(--fire-ivory
     grid-column: 1 / -1; /* one full-width portrait per row on phones */
   }
 }
+
+
+/* Dynamic media has no editorial ratio: let decoded image dimensions determine
+   the frame. Neither a fixed landscape height nor a 3:4 fallback is a crop. */
+.camp-photo-grid .camp-photo-card--intrinsic .camp-photo-visual {
+  height: auto;
+  aspect-ratio: auto;
+}
+.camp-photo-grid .camp-photo-card--intrinsic .camp-photo-visual img {
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
