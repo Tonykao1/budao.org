@@ -96,6 +96,7 @@ test("MI-02/04/05/06: five ordered synthetic photographs, lost acknowledgement, 
   const feed=(await checked("",null,"?feed=published")).albums[0];
   assert.deepEqual(feed.photos.map(p=>p.caption),expected.map(f=>f.caption));
   assert.deepEqual(feed.photos.map(p=>p.alt),expected.map(f=>f.alt));
+  assert.ok(feed.photos.every(p=>p.frameMode==="uncropped"));
   assert.equal(feed.owner_id,undefined);
   assert.ok(feed.photos.every(p=>p.sha256===undefined&&p.approved===true));
   revision=(await act(steward,"withdraw")).revision;
