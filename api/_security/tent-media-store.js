@@ -97,6 +97,6 @@ async function list(db,actor) {
     FROM tent_media_assets a WHERE a.album_id=t.id AND ($1 OR (a.consent_confirmed AND a.approved))), '[]') AS photos
     FROM tent_media_albums t WHERE CASE WHEN $1 THEN (t.owner_id=$2 OR $3) ELSE t.state='published' END ORDER BY t.updated_at DESC`,[!!actor,actor?.id || "",isSteward(actor)]);
   if (actor) return {albums:rows.map(({owner_id,...a})=>({...a,mine:owner_id===actor.id})),steward:isSteward(actor)};
-  return {albums:rows.map(({id,title,location,date,publishedOn,photos})=>({id,title:publicTitle(title,date),location,date,publishedOn,published:true,photos:photos.map(p=>({...p,heroEligible:false,src:"/api/tent-media?photo="+p.id}))}))};
+  return {albums:rows.map(({id,title,location,date,publishedOn,photos})=>({id,title:publicTitle(title,date),location,date,publishedOn,published:true,photos:photos.map(p=>({...p,frameMode:"uncropped",heroEligible:false,src:"/api/tent-media?photo="+p.id}))}))};
 }
 module.exports = {mutate,mutateInTransaction,list,uuid,fail};
