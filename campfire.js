@@ -92,9 +92,10 @@
         ids.add(key);
         photos.push({id:key,kind:"moment",albumId:string(album.id,80),image:src,alt,title,date:album.date,location,
           caption:string(item.caption, 180) || "步道现场影像",
-          // Opt-in full-frame presentation for portrait photos; other albums keep
-          // their existing editorial crops and card geometry.
-          frameMode:item.frameMode === "uncropped" ? "uncropped" : "standard",
+          // Dynamic media must preserve the actual photo frame, even if an older
+          // feed omitted its presentation metadata. Legacy editorial cards retain
+          // their explicit framing settings.
+          frameMode:item.frameMode === "uncropped" || src.startsWith("/api/tent-media?photo=") ? "uncropped" : "standard",
           frameRatio:typeof item.frameRatio === "string" && /^(?:[1-9]\d{0,2})\/(?:[1-9]\d{0,2})$/.test(item.frameRatio)
             ? item.frameRatio : "",
           heroEligible:item.heroEligible !== false,
@@ -425,6 +426,7 @@
         }
         const button = newElement("article", "camp-photo-card");
         button.classList.toggle("camp-photo-card--uncropped", item.frameMode === "uncropped");
+        button.classList.toggle("camp-photo-card--intrinsic", item.frameMode === "uncropped" && !item.frameRatio);
         button.tabIndex = 0;
         button.setAttribute("role", "button");
         button.setAttribute("aria-label", "放大查看：" + item.title + "，" + kindName(item));

@@ -611,3 +611,43 @@ test("孟良洞勘线13张照片独立归档，不覆盖同日峪口同行", () 
     assert.ok(Number.isInteger(quality.scores[p.src]));
   }
 });
+
+test("dynamic published photographs retain intrinsic frame with or without API metadata", () => {
+  const vm=require("node:vm");
+  function node(tag) {
+    const el={tag,className:"",children:[],style:{},dataset:{},setAttribute(){},addEventListener(){},
+      appendChild(child){this.children.push(child);},append(...children){this.children.push(...children);},
+      replaceChildren(...children){this.children=children;}};
+    el.classList={toggle(name,on){const values=new Set(el.className.split(" ").filter(Boolean));if(on)values.add(name);else values.delete(name);el.className=[...values].join(" ");},remove(){}};
+    return el;
+  }
+  const grid=node("div");
+  const ctx={document:{createElement:node,querySelector:s=>s==="#camp-photo-grid"?grid:null},window:{}};
+  // Exercise the actual normalizer and gallery renderer without triggering page networking.
+  const boundary="  bindEvents();\n";
+  assert.ok(script.includes(boundary));
+  vm.runInNewContext(script.slice(0,script.lastIndexOf(boundary))+
+    "  globalThis.run=(albums)=>{gallery=normalizeAlbums(albums);renderGallery();return gallery;};\n})();",ctx);
+  const id="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const photos=[
+    {src:"/api/tent-media?photo="+id,alt:"Portrait",approved:true},
+    {src:"/api/tent-media?photo=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",alt:"Landscape",approved:true,frameMode:"uncropped"},
+    {src:"/api/tent-media?photo=cccccccc-cccc-4ccc-8ccc-cccccccccccc",alt:"Square",approved:true},
+    {src:"/campfire-photos/fixture/portrait.webp",alt:"Legacy portrait",approved:true,frameMode:"uncropped",frameRatio:"9/16"},
+    {src:"/campfire-photos/fixture/landscape.webp",alt:"Legacy editorial",approved:true}
+  ];
+  const entries=ctx.run([{id,date:"2026-05-23",title:"Fixture",published:true,photos}]);
+  assert.deepEqual(Array.from(entries,p=>p.frameMode),["uncropped","uncropped","uncropped","uncropped","standard"]);
+  const cards=grid.children.filter(n=>n.tag==="article");
+  assert.equal(cards.length,5);
+  for(const card of cards.slice(0,3)){
+    assert.match(card.className,/camp-photo-card--uncropped/);
+    assert.match(card.className,/camp-photo-card--intrinsic/);
+    assert.equal(card.children[0].style.aspectRatio,undefined);
+  }
+  assert.equal(cards[3].children[0].style.aspectRatio,"9 / 16");
+  assert.doesNotMatch(cards[3].className,/--intrinsic/);
+  assert.doesNotMatch(cards[4].className,/--uncropped/);
+  assert.match(css,/\.camp-photo-grid \.camp-photo-card--intrinsic \.camp-photo-visual\s*\{[^}]*height:\s*auto;[^}]*aspect-ratio:\s*auto;/s);
+  assert.match(css,/\.camp-photo-grid \.camp-photo-card--intrinsic \.camp-photo-visual img\s*\{[^}]*width:\s*100%;[^}]*height:\s*auto;[^}]*object-fit:\s*contain;/s);
+});
