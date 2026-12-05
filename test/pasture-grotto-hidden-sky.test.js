@@ -40,3 +40,24 @@ test('Phase 06: artwork is retained and no session or tracking calls are added',
  }
  assert.doesNotMatch(source,/\bfetch\s*\(|localStorage|sessionStorage|sendBeacon/);
 });
+
+test('Phase 06: only the resident grotto offers the scene, with escape and cleanup',()=>{
+ const js=fs.readFileSync(path.join(__dirname,'../pasture-grotto.js'),'utf8');
+ const css=fs.readFileSync(path.join(__dirname,'../pasture-grotto.css'),'utf8');
+ for(const page of ['tonglu.html','pasture-live.html']){
+  const html=fs.readFileSync(path.join(__dirname,'..',page),'utf8');
+  assert.ok(html.indexOf('/pasture-grotto-hidden-sky.js?v=phase6-hiddensky1')>=0);
+  assert.ok(html.indexOf('/pasture-grotto-hidden-sky.js?v=phase6-hiddensky1')<html.indexOf('/pasture-grotto.js?v='));
+ }
+ assert.ok(js.includes('data-grotto-explore hidden'));
+ assert.ok(js.includes('if(disposed||!dialog.open||!treasure.hidden||!registration?.hidden||activeWonder||wonderEntry.hidden)return;'));
+ assert.ok(js.includes('stopAudio();wonder.hidden=false;chest.inert=true;'));
+ assert.ok(js.includes('activeWonder=window.BudaoGrottoHiddenSky.mount(wonderStage)'));
+ assert.ok(js.includes('if(activeWonder){closeWonder(true);return}'));
+ assert.ok(js.includes('function close(){\n   closeWonder();'));
+ assert.ok(js.includes("dialog.addEventListener('close',()=>{closeWonder();"));
+ assert.ok(js.includes('wonderStage.replaceChildren();wonder.hidden=true;'));
+ assert.ok(css.includes('.grotto-wonder[hidden]{display:none!important}'));
+ assert.equal((js.match(/fetch\(/g)||[]).length,1);
+ assert.equal((js.match(/localStorage\.setItem\(/g)||[]).length,2);
+});
