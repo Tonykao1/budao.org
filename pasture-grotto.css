@@ -91,3 +91,11 @@
 .grotto-gift-line input::placeholder{font-size:12px;color:#817558;opacity:.8}
 .grotto-gift-line input:focus-visible{outline:1px solid #7f745a;outline-offset:2px}
 .grotto-treasure-paper .grotto-gift-dedication p{margin:9px 0 2px;font:400 11px/1.8 "Songti SC","Noto Serif CJK SC","STSong","SimSun",serif;color:#65583e}
+
+/* Phase 06 · opt-in landscape within the authenticated chamber. */
+.grotto-controls [hidden],.grotto-wonder[hidden]{display:none!important}
+.grotto-wonder{position:absolute;inset:0;z-index:9;background:#080f19;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));gap:12px}
+.grotto-wonder-stage{width:min(100%,1100px,calc((100dvh - 125px)*1.5));max-width:100%;flex:0 0 auto}
+.grotto-wonder-return{flex:0 0 auto;min-height:44px;background:transparent;border:1px solid #3c545c;border-radius:3px;padding:8px 18px;color:#b3c4c8;font:13px system-ui,sans-serif;cursor:pointer}
+.grotto-wonder-return:focus-visible{outline:2px solid #b6cac7;outline-offset:3px}
+@media(orientation:portrait){.grotto-wonder-stage{width:100%}}
