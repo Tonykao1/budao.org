@@ -7,7 +7,7 @@
 
 | Phase | 场景 | 冻结样片 | 当前工程状态 |
 |---|---|---|---|
-| 06 | 地下星海 | hidden-sky-v2 | 原始 HTML 已归档：hidden-sky-v2-approved.html.txt；尚未接入 |
+| 06 | 地下星海 | hidden-sky-v2 | 原始 HTML 已归档：hidden-sky-v2-approved.html.txt；已生成独立可销毁运行模块 pasture-grotto-hidden-sky.js，11 项隔离模拟检查通过；居民入口尚未接入，真实设备待验 |
 | 07 | 天籁石林 | singing-stones-v4 | 需恢复原始样片；尚未接入 |
 | 08 | 万物壁画 | living-wall-v3 | 需恢复原始样片；尚未接入 |
 | 09 | 一寸光阴 | secret-garden-v4-seed-of-time + garden-scripture-print-v1 | 需恢复、整合原始样片；岁月之树持久化及长期生长需实现 |
@@ -28,4 +28,4 @@
 - 现有回归测试与新增状态、交互、音频生命周期测试通过；实际设备画面、声音验收；Vercel 预发布构建成功，生产合并后核对提交 SHA 及可用性。
 
 ## 当前结论
-本分支尚未满足发布硬门槛。原始源码归档不等于运行模块；未获完整工程验收前不合并 main，不发布生产。生产保持原有功能。
+本分支尚未满足发布硬门槛。已完成地下星海的运行模块适配及回归测试代码，未完成其余场景与入口接入。新增回归测试加入 package.json 的 test/build；实际 CI、设备、音频验收仍须核对。未获完整工程验收前不合并 main，不发布生产。生产保持原有功能。
