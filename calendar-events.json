@@ -272,5 +272,15 @@
     "title": "北海·景山双园踏雪线",
     "status": "scheduled",
     "cancelCode": ""
+  },
+  {
+    "date": "2026-12-08",
+    "type": "pioneer",
+    "source": "tent",
+    "slot": "",
+    "routeId": "budao-leader-tony-2026-12-08-f2b5f138a339",
+    "title": "舞彩浅山雪后初勘",
+    "status": "scheduled",
+    "cancelCode": ""
   }
 ]
