@@ -99,3 +99,10 @@
 .grotto-wonder-return{flex:0 0 auto;min-height:44px;background:transparent;border:1px solid #3c545c;border-radius:3px;padding:8px 18px;color:#b3c4c8;font:13px system-ui,sans-serif;cursor:pointer}
 .grotto-wonder-return:focus-visible{outline:2px solid #b6cac7;outline-offset:3px}
 @media(orientation:portrait){.grotto-wonder-stage{width:100%}}
+
+.grotto-wonder.grotto-rooms-open{position:fixed;inset:0;display:flex;align-items:stretch;justify-content:stretch;padding:0;gap:0;overflow:hidden;width:100%;height:100%;height:100dvh}
+.grotto-wonder-stage.grotto-rooms{width:100%;max-width:none;min-height:0;flex:1;display:flex;flex-direction:column}
+.grotto-rooms iframe{display:block;width:100%;min-height:0;flex:1;border:0;background:#080f19}
+.grotto-room-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:max(3px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) 3px max(6px,env(safe-area-inset-left));color:#cddedc;background:#101e26}
+.grotto-room-toolbar button,.grotto-room-toolbar select{background:#142930;color:#dbe5dc;border:1px solid #456065;border-radius:4px;min-height:44px;padding:4px 9px;font:14px system-ui}
+.grotto-room-toolbar [role=status]:empty{display:none}

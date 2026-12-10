@@ -13,6 +13,11 @@ module.exports = async function handler(request,response){
   if(requestUrl.searchParams.get('steward')==='1')return require('./pasture-steward')(request,response);
   try{
     await store.ensurePastureSchema();
+    if(requestUrl.searchParams.has('grotto')){
+      const resident=await authenticatedResident(request);
+      if(!resident?.sheep) return sendJson(response,403,{ok:false,reason:'resident_required'});
+      return await require('./grotto-service')(request,response,requestUrl,resident.id);
+    }
     if(request.method==='GET'){
       const url=new URL(request.url||'/api/pasture-auth','https://budao.org');
       if(url.searchParams.get('founderReviews')==='1'){

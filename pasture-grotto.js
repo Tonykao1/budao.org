@@ -300,7 +300,11 @@
   function openWonder(){
    if(disposed||!dialog.open||!treasure.hidden||!registration?.hidden||activeWonder||wonderEntry.hidden)return;
    stopAudio();wonder.hidden=false;chest.inert=true;dialog.querySelector(".grotto-controls").inert=true;
-   try{activeWonder=window.BudaoGrottoHiddenSky.mount(wonderStage);wonderReturn.focus({preventScroll:true})}
+   try{
+    if(window.BudaoGrottoRooms) activeWonder=window.BudaoGrottoRooms.mount(wonderStage);
+    else activeWonder=window.BudaoGrottoHiddenSky.mount(wonderStage);
+    wonderReturn.focus({preventScroll:true})
+   }
    catch(_){closeWonder(true)}
   }
   wonderEntry.addEventListener("click",openWonder);
