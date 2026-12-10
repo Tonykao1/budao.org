@@ -1,0 +1,516 @@
+<div id="lf12">
+<style>
+#lf12{background:#080f15;border-radius:9px;overflow:hidden;color:#a3b2a8;font-family:Georgia,"Songti SC",serif}
+#lf-stage{position:relative}
+#lf12 canvas{display:block;width:100%;height:auto;aspect-ratio:720/420;image-rendering:pixelated;touch-action:pan-y}
+#lf12 [hidden]{display:none!important}
+#lf-enter{position:absolute;left:49%;top:53%;width:16%;height:22%;min-width:44px;min-height:44px;background:transparent;border:0;border-radius:6px;cursor:pointer;touch-action:manipulation}
+#lf12 button:focus-visible{outline:1px solid #b8c0a6;outline-offset:2px}
+#lf-controls{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:6px 13px;background:#0c191f}
+#lf-controls button{background:transparent;color:#9eafa4;border:0;min-height:38px;min-width:38px;cursor:pointer;padding:6px}
+#lf-controls svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#lf-audit{font:11px/1.8 system-ui;color:#80968e;padding:2px 15px 12px}
+#lf-audit summary{cursor:pointer}
+#lf-audit input{width:100%;accent-color:#a9956b}
+#lf-audit button{background:#172a2e;border:1px solid #3e5352;border-radius:3px;color:#9eb0a4;min-height:34px;padding:5px 12px;cursor:pointer}
+#lf-audit .lf-lab{margin-top:12px;display:flex;justify-content:space-between;align-items:center}
+</style>
+<div id="lf-stage">
+<canvas id="lf-canvas" width="720" height="420" role="img" aria-label="幽暗溶洞中的天光、萤火虫和水中央透出暖光的小帐篷"></canvas>
+<button id="lf-enter" aria-label="进入小帐篷" title="进入帐篷"></button>
+</div>
+<div id="lf-controls">
+<button id="lf-back" hidden aria-label="离开帐篷" title="离开帐篷"><svg viewBox="0 0 24 24"><path d="M15 5L8 12L15 19M8 12H21"/></svg></button>
+<div style="flex:1"></div>
+<button id="lf-pause" aria-label="静止画面" aria-pressed="false" title="静止画面"><svg viewBox="0 0 24 24"><path d="M9 6V18M15 6V18"/></svg></button>
+<button id="lf-sound" aria-label="开启环境声" aria-pressed="false" title="开启环境声"><svg viewBox="0 0 24 24"><path d="M4 9H8L13 5V19L8 15H4ZM17 9L21 15M21 9L17 15"/></svg></button>
+</div>
+<details id="lf-audit">
+<summary>光阴预览 · 仅供设计验收</summary>
+<div id="lf-sky-audit">
+<div class="lf-lab"><span>当地时间</span><span id="lf-hour">实时</span></div>
+<input id="lf-clock" type="range" min="0" max="1439" value="720" aria-label="预览日光与月光的角度及强度"/>
+</div>
+<div id="lf-candle-audit" hidden>
+<div class="lf-lab"><span>蜡烛燃烧进程</span><span id="lf-burn">实时</span></div>
+<input id="lf-wax" type="range" min="0" max="1000" value="0" aria-label="预览蜡烛燃烧过程"/>
+</div>
+<button id="lf-real">恢复真实时间</button>
+</details>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),root=$('lf12'),canvas=$('lf-canvas'),c=canvas.getContext('2d');
+if(!c)return;
+const W=720,H=420,PI=Math.PI,TAU=PI*2;
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
+const ease=t=>{t=clamp(t);return t*t*(3-2*t)};
+const blend=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t));
+const rgb=(p,a=1)=>`rgba(${p.map(v=>Math.round(clamp(v,0,255))).join(',')},${clamp(a)})`;
+function rng(s){return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296}}
+const r=rng(823719),rr=(a,b)=>mix(a,b,r());
+function layer(){const a=document.createElement('canvas');a.width=W;a.height=H;return a}
+const cave=layer(),g=cave.getContext('2d'),rim=layer(),f=rim.getContext('2d'),roomArt=layer(),h=roomArt.getContext('2d');
+function px(g,x,y,w,h,col){g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)))}
+function path(g,p){g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(Math.round(x),Math.round(y)):g.moveTo(Math.round(x),Math.round(y)));g.closePath()}
+function poly(g,p,col){path(g,p);g.fillStyle=col;g.fill()}
+function line(g,p,col,w=1){
+if(p.length<2)return;
+g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.strokeStyle=col;g.lineWidth=w;g.lineJoin='bevel';g.lineCap='round';g.stroke()
+}
+function glow(g,x,y,R,col,a){
+if(a<.001)return;
+const q=g.createRadialGradient(x,y,0,x,y,R);q.addColorStop(0,rgb(col,a));q.addColorStop(.22,rgb(col,a*.4));q.addColorStop(.62,rgb(col,a*.055));q.addColorStop(1,rgb(col,0));g.fillStyle=q;g.fillRect(x-R,y-R,2*R,2*R)
+}
+function tex(g,p,col,tones,n,seed){
+poly(g,p,col);g.save();path(g,p);g.clip();
+let r=rng(seed),xs=p.map(q=>q[0]),ys=p.map(q=>q[1]),a=Math.min(...xs),b=Math.max(...xs),d=Math.min(...ys),e=Math.max(...ys);
+for(let i=0;i<n;i++)px(g,mix(a,b,r()),mix(d,e,r()),1+r()*8,r()>.96?2:1,tones[Math.floor(r()*tones.length)]);
+g.restore()
+}
+function stone(g,x,y,w,h,seed,near=false){
+let p=[[-.61,0],[-.58,-.45],[-.28,-.86],[.1,-1],[.52,-.64],[.64,-.15],[.37,.12],[-.3,.16]].map(([a,b])=>[x+a*w,y+b*h]);
+let pal=near?['#08171e','#10232a','#13292d','#172c2c']:['#10252b','#19312f','#203632','#294039'];
+tex(g,p,pal[0],pal,Math.round(w*h*.32),seed);poly(g,[p[1],p[2],p[3],p[4],[x+2,y-h*.35]],pal[1]);line(g,[p[1],p[2],p[3],p[4]],pal[3],1)
+}
+// Preserve the dark limestone chamber, its river and the little rock island.
+g.fillStyle='#091820';g.fillRect(0,0,W,H);
+for(let k=0;k<6;k++){
+let p=[];for(let i=0;i<=24;i++){let x=i*30,y=25+k*38+Math.sin(i*.83+k)*7+Math.sin(i*.31)*11;p.push([x,y])}
+tex(g,[...p,[W,H],[0,H]],['#0d2028','#10232b','#112830','#0e232a','#10272d','#12282c'][k],['#132a31','#172e35','#0d222b','#1c3135'],2400,531+k);
+line(g,p,'#081a23',2);line(g,p.map(([x,y])=>[x,y+2]),'#192f34')
+}
+function pillar(x,y,w,H,seed){
+let l=[],r=[];
+for(let j=0;j<=24;j++){let u=j/24,z=y+u*H,ww=w*(.42+.24*Math.cos(u*TAU)+.10*Math.sin(u*12)),xx=x+w*.11*Math.sin(u*8+seed);l.push([xx-ww,z]);r.push([xx+ww,z])}
+let p=[...l,...r.reverse()];tex(g,p,'#0e222b',['#142c34','#1a3037','#1c3639','#0b1e27'],Math.round(w*H*.4),seed);
+g.save();path(g,p);g.clip();
+for(let j=0;j<9;j++){let q=[];for(let k=0;k<=20;k++){let u=k/20;q.push([x-w*.72+j*w*.17+Math.sin(u*7+j)*w*.09,y+u*H])}line(g,q,j%3?'#152c33':'#263a3a',j%3?1:2)}g.restore()
+}
+pillar(103,-12,72,245,68);pillar(284,-20,37,192,69);pillar(616,-16,72,262,71);pillar(440,-12,18,158,72);
+for(let [x,y,w,H] of [[41,0,22,91],[173,0,19,112],[214,0,11,56],[256,0,16,73],[338,0,14,82],[389,0,22,120],[473,0,12,65],[577,0,24,104],[658,0,18,84],[704,0,29,131]]){
+let p=[[x-w,y],[x+w,y],[x+w*.5,y+H*.44],[x,y+H],[x-w*.4,y+H*.55]];
+tex(g,p,'#0e242d',['#172e35','#1c3438','#0b1e28'],w*H*.3,x+87);line(g,[[x-w*.3,y],[x-w*.17,y+H*.38],[x,y+H]],'#253b3c')
+}
+const water=[[405,198],[442,198],[474,215],[452,236],[415,253],[452,280],[415,302],[342,325],[309,351],[351,379],[462,420],[36,420],[112,378],[181,351],[237,331],[289,309],[319,282],[303,260],[339,241],[378,222]];
+tex(g,water,'#0e2832',['#112e38','#173640','#193a42','#0b2430'],3300,1921);
+const lb=[[0,215],[83,199],[161,212],[242,197],[310,217],[339,241],[303,260],[319,282],[289,309],[237,331],[181,351],[112,378],[36,420],[0,420]];
+const rb=[[720,218],[635,197],[557,214],[474,215],[452,236],[415,253],[452,280],[415,302],[342,325],[309,351],[351,379],[462,420],[720,420]];
+tex(g,lb,'#112827',['#19312d','#1c362e','#102527','#203b33'],5700,917);
+tex(g,rb,'#12292a',['#19332e','#1f382f','#102629','#253c35'],6200,918);
+line(g,lb.slice(5,13),'#25423e',1.2);line(g,rb.slice(4,12),'#2b4741',1.2);
+for(let [x,y,w,h] of [[57,250,105,41],[148,246,88,31],[244,253,69,35],[284,237,53,21],[84,303,93,38],[180,314,96,41],[540,249,107,36],[640,261,123,48],[489,294,67,27],[567,323,105,44],[659,345,125,56],[486,374,89,35],[593,395,132,47]])stone(g,x,y,w,h,x+717);
+for(let j=0;j<660;j++){
+let x=rr(0,W),y=rr(215,H);if(x>195-(y-300)*.27&&x<490-(y-300)*.28)continue;
+px(g,x,y,1+r()*3,1,['#1d352d','#233c30','#294535','#172f29'][j%4])
+}
+tex(g,[[344,303],[358,289],[397,282],[435,286],[461,297],[453,310],[417,317],[371,315]],'#15272c',['#203432','#2a413a','#12242b','#2d433b'],630,1212);
+line(g,[[348,302],[371,294],[431,290],[454,299]],'#2b4139');
+tex(f,[[0,0],[481,0],[467,19],[421,25],[377,17],[331,32],[278,22],[227,40],[176,27],[126,53],[75,41],[30,65],[0,72]],'#06151d',['#0b1e27','#10262d','#091a22'],3900,611);
+tex(f,[[524,0],[720,0],[720,79],[679,58],[634,51],[591,36],[550,21]],'#07171f',['#0c2028','#112931','#081b24'],1800,612);
+tex(f,[[0,0],[23,0],[36,74],[25,132],[40,188],[24,244],[37,304],[27,354],[81,420],[0,420]],'#06151d',['#0c2028','#12282e','#081b23'],2700,613);
+tex(f,[[720,0],[694,0],[682,77],[697,133],[681,196],[693,264],[676,324],[686,368],[638,420],[720,420]],'#07171f',['#0e222a','#132931','#0a1e26'],2700,614);
+stone(f,35,414,124,69,812,true);stone(f,673,414,141,72,813,true);
+// Irregular, unadorned, hand-built shelter. The flame is hidden by cloth.
+const shelter=[[369,299],[363,290],[378,258],[395,233],[409,244],[419,263],[436,287],[434,299],[412,305],[385,302]];
+const tentBase=layer(),tb=tentBase.getContext('2d');
+let pieces=[
+[[369,299],[363,290],[380,254],[395,233],[391,271],[386,302]],
+[[386,302],[391,271],[395,233],[409,244],[413,274],[412,305]],
+[[412,305],[413,274],[409,244],[419,263],[436,287],[434,299]]
+];
+pieces.forEach((p,i)=>tex(tb,p,['#48463a','#625440','#403b31'][i],['#544b38','#706047','#3d3c32','#847057','#584d3c'],600,591+i));
+for(let p of [
+[[371,285],[379,274],[390,277],[386,290],[372,293]],
+[[379,258],[389,247],[395,250],[389,265],[382,269]],
+[[391,272],[408,268],[416,281],[412,290],[391,287]],
+[[410,251],[417,261],[424,278],[413,275]],
+[[415,290],[433,288],[435,298],[416,303]]
+])tex(tb,p,'rgba(109,91,63,.70)',['#7c6c4f','#594b39','#938060','#4d4637'],130,Math.round(p[0][0]*7));
+line(tb,[[369,299],[397,228],[411,243]],'#82765a',1.7);
+line(tb,[[434,299],[391,229]],'#5d5c48',1.8);
+line(tb,[[386,302],[402,225]],'#8d7c5c',1.5);
+line(tb,[[413,305],[394,232],[391,222]],'#7c6d50',1.6);
+line(tb,[[392,235],[401,236],[407,232]],'#b0a080',1);
+line(tb,[[363,291],[350,305]],'#4f5143');line(tb,[[434,299],[445,308]],'#4f5143');
+tex(tb,[[386,263],[396,245],[409,268],[410,303],[395,300],[382,302]],'#514535',['#62513a','#715d44','#443e32','#7f6a4c'],490,729);
+line(tb,[[396,245],[399,269],[395,300]],'#776146',1.2);
+line(tb,[[382,302],[395,300],[410,303]],'#342f26',1.4);
+function tent(t,amount){
+c.drawImage(tentBase,0,0);
+if(amount<=0)return;
+const flick=(.84+.08*Math.sin(t*4.9)+.04*Math.sin(t*8.7)+.02*Math.sin(t*15.2))*amount;
+// A broader, legible amber glow filtered through the opaque woven fabric.
+c.save();path(c,shelter);c.clip();c.globalCompositeOperation='screen';
+glow(c,398,283,57,[229,151,69],.79*flick);
+glow(c,386,288,27,[237,166,79],.36*flick);
+glow(c,415,291,29,[213,124,45],.22*flick);
+c.restore();
+c.save();
+c.beginPath();c.moveTo(385,302);c.quadraticCurveTo(399,300,414,304);c.strokeStyle=rgb([224,154,76],.38*flick);c.lineWidth=.9;c.stroke();
+glow(c,397,301,37,[231,151,67],.13*flick);
+c.restore()
+}
+// Close first-person interior. Earth, poles and hand-sewn fabric.
+h.fillStyle='#191b1b';h.fillRect(0,0,W,H);
+const apex=[347,-119];
+const panels=[[[0,0],[198,0],apex,[0,284]],[[198,0],[318,0],apex,[112,304],[0,284]],[[318,0],[399,0],apex,[345,285],[112,304]],[[399,0],[530,0],apex,[576,304],[345,285]],[[530,0],[720,0],[720,282],[576,304]]];
+panels.forEach((p,i)=>tex(h,p,['#302c25','#40352a','#46392b','#3b3228','#2c2823'][i],['#46382a','#3a3228','#53402d','#282721','#5b4832'],5600,8120+i));
+for(let [x,y,w] of [[13,291,13],[122,308,9],[345,290,8],[588,308,12],[710,288,15]]){
+tex(h,[[apex[0]-3,apex[1]],[apex[0]+5,apex[1]],[x+w,y+7],[x-w*.35,y]],'#30291f',['#5b4833','#453627','#756043','#261f1c'],480,x+721);
+line(h,[[apex[0]+1,apex[1]],[x+w*.42,y]],'#685137',1.5)
+}
+for(let j=0;j<14;j++){
+let x=j*57-7,y=260+Math.sin(j*1.6)*17;
+line(h,[[x-56,y-101],[x+9,y-111],[x+40,y-105]],'#63503a',1);
+line(h,[[x-56,y-99],[x+9,y-109],[x+40,y-103]],'#2e2820',1.6)
+}
+tex(h,[[0,0],[108,0],[83,88],[61,183],[31,292],[83,420],[0,420]],'#242620',['#302a23','#3d3327','#1b201e','#493c2d'],5100,8173);
+tex(h,[[720,0],[632,0],[648,95],[677,186],[693,296],[631,420],[720,420]],'#252620',['#332b24','#403528','#1d211e','#4b3d2d'],5100,8174);
+tex(h,[[0,286],[112,302],[345,283],[580,301],[720,283],[720,420],[0,420]],'#302a23',['#3f3327','#4d3c2c','#262620','#4f4030'],7200,8119);
+const mat=[[64,335],[357,307],[644,367],[550,420],[112,420]];
+tex(h,mat,'#62503a',['#6e593e','#7b6445','#514331','#806b4a'],4200,8121);
+h.save();path(h,mat);h.clip();
+for(let j=0;j<56;j++){let y=307+j*2.4;line(h,[[40,y],[678,y-21]],j%4===0?'#8a7556':'#594a37',.8)}
+for(let j=0;j<62;j++){let x=j*13-30;line(h,[[x,300],[x+29,420]],'rgba(38,35,27,.29)',.8)}h.restore();
+// A small, irregular, hand-bound booklet: coarse paper, worn leather,
+// unequal page edges, linen stitching. No print, symbol, or ornament.
+poly(h,[[191,338],[265,314],[355,334],[280,371],[187,345]],'#352b23');
+poly(h,[[192,331],[265,309],[354,330],[354,337],[280,369],[190,339]],'#a39270');
+for(let j=0;j<5;j++)line(h,[[191,333+j*1.3],[280,362+j*1.3],[354,331+j*1.2]],j%2?'#c1ae88':'#8c7d60',.7);
+const cover=[[186,329],[201,324],[266,306],[309,317],[350,327],[359,332],[324,348],[280,365],[235,349],[189,336]];
+tex(h,cover,'#69513b',['#765b40','#806447','#614a37','#8b6e4b','#554432'],1200,8191);
+line(h,[[186,329],[280,365]],'#4e3b2b',2);
+line(h,[[201,324],[212,332],[291,360]],'#94785a',.8);
+for(let j=0;j<6;j++){
+let u=(j+1)/8,x=mix(192,280,u),y=mix(329,365,u);
+line(h,[[x-1,y-4],[x+3,y-1],[x+1,y+2]],'#b8a480',1.4)
+}
+line(h,[[269,310],[268,322],[290,338],[283,360],[286,375]],'#4c4634',1.25);
+// A humble dip pen made from a stripped, irregular twig.
+// Dark ink-stained split nib, never a sharpened graphite pencil.
+line(h,[[374,372],[388,360],[401,348],[416,338]],'#272722',5.5);
+line(h,[[373,369],[387,357],[402,346],[416,335]],'#82684a',5.2);
+line(h,[[373,368],[387,356],[402,345],[416,334]],'#b39a71',1.4);
+line(h,[[383,363],[386,358],[392,353]],'#584833',1.2);
+poly(h,[[411,339],[415,332],[423,327],[420,336],[416,341]],'#4c4b43');
+line(h,[[415,336],[423,327]],'#272f2f',1.5);
+line(h,[[416,332],[420,329]],'#9a927b',.65);
+for(let j=0;j<4;j++)line(h,[[409+j,339-j],[413+j,342-j]],'#ae9470',.85);
+// The familiar small stone beneath the candle.
+tex(h,[[438,342],[463,328],[520,330],[540,346],[519,357],[461,355]],'#655d4a',['#776a51','#534c40','#8d7b5e','#5e5547'],650,8130);
+line(h,[[438,342],[463,328],[520,330],[540,346]],'#9a8567',1);
+// Daily candle: never regenerated during the same local calendar day.
+const BURN_MS=30*60*1000,KEY='budao:secret-tent:candle-v3';
+let record=null,preview=null,hourPreview=null;
+function dayKey(){
+let d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
+}
+function read(){
+try{let v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&typeof v.day==='string'&&Number.isFinite(v.start))return v}catch(_){}
+return record
+}
+function lightToday(){
+let v=read(),day=dayKey();
+if(!v||v.day!==day){
+v={day,start:Date.now()};try{localStorage.setItem(KEY,JSON.stringify(v))}catch(_){}
+}
+record=v
+}
+record=read();
+let inner=false,target=false,transition=1;
+function fraction(){
+if(preview!==null)return preview;
+if(!record)return 0;
+if(record.day!==dayKey())return inner?1:0;
+return clamp((Date.now()-record.start)/BURN_MS)
+}
+// Local time based optical model: warm daylight, cool moonlight,
+// a fixed aperture and a beam whose projection continuously changes.
+function localMinutes(){let d=new Date();return d.getHours()*60+d.getMinutes()+d.getSeconds()/60}
+function skyState(){
+const hour=(hourPreview===null?localMinutes():hourPreview)/60;
+let day=hour>=6&&hour<18;
+let phase=day?(hour-6)/12:((hour+6)%24)/12;
+let elevation=Math.max(0,Math.sin(PI*phase));
+let slope=Math.cos(PI*phase)*(day?1:-1);
+let daylight=ease(clamp((Math.sin((hour-6)*PI/12)+.09)/.18));
+let color=blend([136,170,218],[221,213,171],daylight);
+let strength=(.21+.31*elevation)*(1-daylight)+(.40+.47*elevation)*daylight;
+return {x:503+slope*145,y:257,color,strength,wide:mix(23,34,daylight),daylight}
+}
+const dust=Array.from({length:66},()=>({u:r(),v:r(),p:r()*TAU,s:r()}));
+function shaft(t){
+let s=skyState(),p=[[499,11],[508,12],[s.x+s.wide/2,s.y],[s.x-s.wide/2,s.y]];
+c.save();path(c,p);c.clip();
+let q=c.createLinearGradient(503,12,s.x,s.y);
+q.addColorStop(0,rgb(s.color,.78*s.strength));q.addColorStop(.18,rgb(s.color,.42*s.strength));q.addColorStop(.62,rgb(s.color,.22*s.strength));q.addColorStop(1,rgb(s.color,.015));
+c.fillStyle=q;c.fillRect(260,0,450,280);
+for(let j=0;j<43;j++){
+let u=j/42,k=.012+(j%9===0?.044:0);
+line(c,[[mix(499,508,u),11],[mix(s.x-s.wide/2,s.x+s.wide/2,u),s.y]],rgb(s.color,k*s.strength),.8)
+}
+for(let d of dust){
+let u=(d.u+t*(.005+d.s*.007))%1,x=mix(mix(499,s.x-s.wide/2,u),mix(508,s.x+s.wide/2,u),d.v),y=mix(12,s.y,u);
+px(c,x+Math.sin(t*.17+d.p)*1.1,y,1,1,rgb(s.color,(.11+.29*Math.sin(d.p+t*.3)**2)*s.strength))
+}
+c.restore();
+poly(c,[[497,0],[511,0],[509,13],[500,16]],rgb(s.color,.42+.46*s.strength));
+line(c,[[503,0],[504,12]],rgb(s.color,.78*s.strength),1.4);
+c.save();path(c,water);c.clip();glow(c,s.x,s.y-4,36,s.color,.09*s.strength);c.restore()
+}
+// Local airflow model: pointer motion supplies a bounded air impulse.
+// The flame's flexible tip has inertia, damping and an upward restoring force.
+let lastPointer=null,windX=0,windY=0,bend=0,bendV=0,stretch=0,stretchV=0;
+const flameX=488;
+function flameLocation(){return {x:flameX+bend*.65,y:341-77*(1-fraction())-13}}
+function pointer(e){
+if(!inner||transition<1||fraction()>=1){lastPointer=null;return}
+let b=canvas.getBoundingClientRect(),p={x:(e.clientX-b.left)*W/b.width,y:(e.clientY-b.top)*H/b.height,t:performance.now()};
+if(lastPointer){
+let dt=(p.t-lastPointer.t)/1000;
+if(dt>.002&&dt<.18){
+let vX=clamp((p.x-lastPointer.x)/dt,-1800,1800),vY=clamp((p.y-lastPointer.y)/dt,-1800,1800),fl=flameLocation();
+let dx=p.x-lastPointer.x,dy=p.y-lastPointer.y,L=dx*dx+dy*dy;
+let u=L>0?clamp(((fl.x-lastPointer.x)*dx+(fl.y-lastPointer.y)*dy)/L):0;
+let d=Math.hypot(fl.x-lastPointer.x-dx*u,fl.y-lastPointer.y-dy*u);
+let influence=Math.exp(-d*d/(2*29*29));
+if(influence>.025){
+windX=clamp(windX+vX*.021*influence,-28,28);
+windY=clamp(windY+vY*.015*influence,-14,14)
+}
+}
+}
+lastPointer=p
+}
+canvas.addEventListener('pointermove',pointer);
+canvas.addEventListener('pointerdown',e=>{if(inner){lastPointer=null;pointer(e)}});
+for(let ev of ['pointerleave','pointercancel','pointerup'])canvas.addEventListener(ev,()=>{lastPointer=null});
+function airflow(dt){
+if(!inner||fraction()>=1){windX=windY=bend=bendV=stretch=stretchV=0;return}
+let n=Math.max(1,Math.ceil(dt/.008)),d=dt/n;
+for(let j=0;j<n;j++){
+windX*=Math.exp(-d*7.4);windY*=Math.exp(-d*8.1);
+bendV+=(105*(windX-bend)-17*bendV)*d;bend+=bendV*d;
+stretchV+=(105*(-windY*.40-stretch)-18*stretchV)*d;stretch+=stretchV*d;
+bend=clamp(bend,-24,24);stretch=clamp(stretch,-7,7)
+}
+}
+function flame(t,burn){
+let remain=1-clamp(burn),height=77*remain,x=488,y=341,top=y-height;
+let flick=(.86+.08*Math.sin(t*5.1)+.04*Math.sin(t*11.3)+.025*Math.sin(t*19.7))*clamp(remain*22);
+if(remain>0){
+c.save();c.globalCompositeOperation='screen';
+glow(c,x+bend*.55,top-10,260,[182,112,52],.27*flick);
+glow(c,x+bend*.65,top-10,128,[236,161,79],.28*flick);
+glow(c,x+bend*.7,top-10,40,[252,192,101],.38*flick);
+c.restore()
+}
+let spread=10+burn*20;
+poly(c,[[x-spread,y+2],[x-spread*.8,y-4],[x-6,y-8],[x+spread*.6,y-4],[x+spread,y+2],[x+spread*.48,y+6],[x-8,y+7]],'#a49370');
+line(c,[[x-spread*.78,y-3],[x-6,y-7],[x+spread*.6,y-3]],'#d4be95',.95);
+if(height>1){
+poly(c,[[x-9,top+2],[x-5,top-1],[x+6,top],[x+10,top+4],[x+10,y],[x+3,y+4],[x-9,y+1]],'#b8a17b');
+poly(c,[[x-9,top+2],[x-5,top-1],[x-3,y+2],[x-9,y+1]],'#d9c29c');
+poly(c,[[x+6,top],[x+10,top+4],[x+10,y],[x+3,y+4]],'#857250');
+for(let j=0;j<6;j++){
+let st=top+3,xx=x-8+j*3,len=Math.min(height,5+burn*35+(j*17%13));
+line(c,[[xx,st],[xx+Math.sin(j)*1.4,st+len*.6],[xx,st+len]],j%2?'#cbb38a':'#a78f69',j%3===0?2.5:1);
+if(len>4)px(c,xx-1,st+len-1,2,2,'#d7be95')
+}
+line(c,[[x-5,top+1],[x+5,top+1]],'#dec9a0');
+line(c,[[x,top+1],[x+1,top-4]],'#38312b',1.4)
+}else line(c,[[x,y-2],[x+1,y-5]],'#302c28',1.7);
+if(remain<=0)return;
+// Anchored wick; a continuous curved centreline, thicker base, tapering tip.
+// The lower flame remains vertical while the upper flame yields to airflow.
+let lean=bend+Math.sin(t*5.4)*1.6+Math.sin(t*9.3)*.6;
+let F=(20+stretch-Math.abs(bend)*.13)*(.52+.48*clamp(remain*22)),baseY=top-4;
+function curve(u){return [x+lean*Math.pow(u,1.85),baseY-F*u]}
+function shape(w,k,base,end,color){
+let l=[],r=[];
+for(let j=0;j<=16;j++){
+let u=mix(base,end,j/16),p=curve(u);
+let width=Math.sin(PI*(j/16)**.71)**.80*w*(1-.22*u);
+l.push([p[0]-width,p[1]]);r.push([p[0]+width,p[1]])
+}
+poly(c,[...l,...r.reverse()],color)
+}
+shape(5.6,1,0,1,rgb([224,131,41],.96));
+shape(4.2,1,.025,.91,rgb([249,188,83],.97));
+shape(2.5,1,.02,.68,rgb([255,235,175],.98));
+px(c,x-1,baseY-2,2,2,'#fff7d8')
+}
+// Quiet, continuous stochastic water bed. No individual drops, granular
+// sounds, repeating impacts, oscillator tones, or percussive transients.
+let audio=null,master=null,filter=null,enabled=false,closed=false,starting=false;
+function audioLabel(){
+$('lf-sound').setAttribute('aria-pressed',String(enabled));
+$('lf-sound').setAttribute('aria-label',enabled?'关闭环境声':'开启环境声');
+$('lf-sound').innerHTML=enabled?'<svg viewBox="0 0 24 24"><path d="M4 9H8L13 5V19L8 15H4ZM16 8Q20 12 16 16M19 5Q25 12 19 19"/></svg>':'<svg viewBox="0 0 24 24"><path d="M4 9H8L13 5V19L8 15H4ZM17 9L21 15M21 9L17 15"/></svg>'
+}
+function applyAudio(){
+if(!audio||!master||closed)return;
+let t=audio.currentTime,active=enabled&&!document.hidden;
+// Much lower gain than V3, and no abrupt transitions.
+master.gain.setTargetAtTime(active?(inner?.075:.16):0,t,.45);
+filter.frequency.setTargetAtTime(inner?235:520,t,.55)
+}
+async function startAudio(){
+if(starting||closed)return;
+if(audio){try{await audio.resume();applyAudio()}catch(_){}return}
+starting=true;
+try{
+audio=new (window.AudioContext||window.webkitAudioContext)();
+master=audio.createGain();master.gain.value=0;master.connect(audio.destination);
+filter=audio.createBiquadFilter();filter.type='lowpass';filter.Q.value=.35;filter.frequency.value=520;filter.connect(master);
+await audio.resume();
+if(!audio.audioWorklet)throw Error('AudioWorklet unavailable');
+const sourceCode=`
+class QuietStream extends AudioWorkletProcessor {
+constructor(){super();this.a=[0,0];this.b=[0,0];this.c=[0,0];this.d=[0,0];this.m=[0,0];}
+process(inputs,outputs){
+const out=outputs[0];if(!out||!out.length)return true;
+const aa=Math.exp(-2*Math.PI*260/sampleRate),bb=Math.exp(-2*Math.PI*91/sampleRate),cc=Math.exp(-2*Math.PI*24/sampleRate),mm=Math.exp(-2*Math.PI*.21/sampleRate);
+for(let i=0;i<out[0].length;i++){
+const common=Math.random()*2-1;
+for(let ch=0;ch<out.length;ch++){
+const white=.68*common+.32*(Math.random()*2-1);
+this.a[ch]=aa*this.a[ch]+(1-aa)*white;
+this.b[ch]=bb*this.b[ch]+(1-bb)*this.a[ch];
+this.c[ch]=cc*this.c[ch]+(1-cc)*white;
+this.d[ch]=.998*this.d[ch]+.002*this.c[ch];
+this.m[ch]=mm*this.m[ch]+(1-mm)*white;
+out[ch][i]=(.33*this.b[ch]+.20*this.c[ch]+.075*this.d[ch])*(.90+this.m[ch]*.8);
+}
+}return true;
+}}
+registerProcessor('quiet-stream-v4',QuietStream);`;
+let url=URL.createObjectURL(new Blob([sourceCode],{type:'application/javascript'}));
+try{await audio.audioWorklet.addModule(url)}finally{URL.revokeObjectURL(url)}
+if(closed)return;
+let node=new AudioWorkletNode(audio,'quiet-stream-v4',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]});node.connect(filter);
+applyAudio()
+}catch(_){
+if(!audio||!filter||closed){enabled=false;audioLabel();starting=false;return}
+try{
+// Fallback for restricted environments: smoothly crossfaded long beds.
+// Unequal lengths avoid obvious short repetition, without silent seams.
+for(let j=0;j<2;j++){
+let n=Math.round(audio.sampleRate*(j===0?29.73:41.19)),over=Math.round(audio.sampleRate*3),b=audio.createBuffer(2,n,audio.sampleRate),r=rng(71297+j*641);
+let aa=Math.exp(-TAU*260/audio.sampleRate),bb=Math.exp(-TAU*91/audio.sampleRate),cc=Math.exp(-TAU*24/audio.sampleRate);
+for(let ch=0;ch<2;ch++){
+let raw=new Float32Array(n+over),a=0,z=0,u=0;
+for(let i=0;i<raw.length;i++){let w=r()*2-1;a=aa*a+(1-aa)*w;z=bb*z+(1-bb)*a;u=cc*u+(1-cc)*w;raw[i]=.32*z+.20*u}
+let data=b.getChannelData(ch);
+for(let i=0;i<n;i++){let k=i<over?.5-.5*Math.cos(PI*i/over):1;data[i]=i<over?raw[n+i]*(1-k)+raw[i]*k:raw[i]}
+}
+let node=audio.createBufferSource(),gain=audio.createGain();node.buffer=b;node.loop=true;gain.gain.value=.65;node.connect(gain).connect(filter);node.start()
+}
+applyAudio()
+}catch(_){enabled=false;audioLabel()}
+}finally{starting=false}
+}
+$('lf-sound').onclick=()=>{enabled=!enabled;audioLabel();if(enabled)startAudio();else applyAudio()};
+function visibility(){
+if(!audio)return;
+if(document.hidden){applyAudio();audio.suspend().catch(()=>{})}
+else if(enabled)audio.resume().then(applyAudio).catch(()=>{})
+}
+document.addEventListener('visibilitychange',visibility);
+// Small independent fireflies, which remain the dominant living lights.
+const flies=[];
+for(let [x,y,w,h,n] of [[145,219,100,65,28],[275,163,91,58,19],[538,188,115,65,31],[573,316,104,60,22],[172,329,101,50,22]]){
+for(let i=0;i<n;i++){let a=rr(0,TAU),d=Math.sqrt(r());flies.push({x:x+Math.cos(a)*w*d,y:y+Math.sin(a)*h*d,p:rr(0,TAU),speed:rr(.04,.19),w:rr(6,25),cycle:rr(3,8),size:rr(.7,1.5),hue:r()})}
+}
+const drops=[{x:441,y:237,top:125,period:10.1,p:3.1},{x:316,y:318,top:119,period:13.7,p:6.2},{x:209,y:365,top:142,period:18.1,p:12.1}];
+let t=0,last=performance.now(),paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function exterior(){
+c.drawImage(cave,0,0);
+shaft(t);
+let lit=clamp((1-fraction())*22);
+c.save();path(c,water);c.clip();
+for(let j=0;j<83;j++){
+let u=j*.618%1,y=210+u*210,x=330+Math.sin(j*2.399)*151+Math.sin(t*.3+j)*3;
+px(c,x,y,3+j%7*2+u*7,1,rgb([104,152,155],.025+.065*Math.sin(t*.46+j*.72)**2))
+}
+for(let j=0;j<30;j++){
+let u=j/30,y=311+u*78,x=395+Math.sin(j*2.399)*21+Math.sin(t*.65+j)*4;
+px(c,x,y,4+j%5*3,1,rgb([232,155,74],lit*(1-u)*(.08+.17*Math.sin(t*1.6+j)**2)))
+}
+for(let d of drops){
+let a=(t+d.p)%d.period;
+if(a<3.1)for(let k=0;k<3;k++){
+let u=(a-k*.32)/2.4;if(u<0||u>1)continue;let r=2+u*23;
+c.beginPath();c.ellipse(d.x,d.y,r,r*.24,0,0,TAU);c.strokeStyle=rgb([123,171,169],.27*(1-u)**1.4);c.lineWidth=.9;c.stroke()
+}
+}
+c.restore();
+tent(t,lit);
+for(let d of drops){let a=(t+d.p)%d.period;if(a>d.period-.68){let u=(a-d.period+.68)/.68;px(c,d.x,mix(d.top,d.y,u*u),1,2,'#668d8c')}}
+for(let q of flies){
+let x=q.x+Math.sin(q.p+t*q.speed)*q.w,y=q.y+Math.cos(q.p*1.4+t*q.speed*.83)*q.w*.7;
+let p=.12+.88*Math.pow(.5+.5*Math.sin(TAU*t/q.cycle+q.p),2.6),col=blend([162,220,107],[247,224,132],q.hue);
+glow(c,x,y,9+q.size*4,col,p*.31);px(c,x,y,q.size>1.15?2:1,q.size>1.35?2:1,rgb(blend(col,[255,248,204],.4),p));
+if(y>214&&p>.35){c.save();path(c,water);c.clip();px(c,x-1,y+18,3,1,rgb(col,p*.16));c.restore()}
+}
+c.drawImage(rim,0,0);
+let q=c.createRadialGradient(390,225,170,360,215,450);q.addColorStop(0,'rgba(0,4,9,0)');q.addColorStop(.65,'rgba(0,4,9,.13)');q.addColorStop(1,'rgba(0,4,9,.70)');c.fillStyle=q;c.fillRect(0,0,W,H)
+}
+function interior(){
+c.drawImage(roomArt,0,0);
+let p=fraction(),dark=.19+.52*ease(p);
+c.fillStyle=`rgba(3,8,12,${dark})`;c.fillRect(0,0,W,H);
+flame(t,p);
+let q=c.createRadialGradient(470,310,70,360,230,449);
+q.addColorStop(0,'rgba(2,7,11,0)');q.addColorStop(.48,'rgba(2,7,11,.16)');q.addColorStop(1,'rgba(2,7,11,.77)');c.fillStyle=q;c.fillRect(0,0,W,H);
+if(p>=1)glow(c,113,337,124,[107,131,118],.06)
+}
+function controls(){
+$('lf-enter').hidden=inner;$('lf-back').hidden=!inner;
+$('lf-sky-audit').hidden=inner;$('lf-candle-audit').hidden=!inner;
+canvas.setAttribute('aria-label',inner?'逼仄而温暖的帐篷内景，质朴的手缝本子、木杆蘸水笔与会自然燃尽的蜡烛':'幽暗洞穴中的日月光束、萤火虫和水中央透出光影的原始帐篷');
+(inner?$('lf-back'):$('lf-enter')).focus({preventScroll:true})
+}
+function travel(next){
+target=next;preview=null;lastPointer=null;windX=windY=bend=bendV=stretch=stretchV=0;
+if(next)lightToday();
+$('lf-enter').hidden=true;$('lf-back').hidden=true;
+if(paused){inner=target;transition=1;controls();applyAudio()}else transition=0
+}
+$('lf-enter').onclick=()=>travel(true);
+$('lf-back').onclick=()=>travel(false);
+root.addEventListener('keydown',e=>{if(e.key==='Escape'&&(inner||target))travel(false)});
+$('lf-clock').value=Math.floor(localMinutes());
+$('lf-clock').oninput=e=>{
+hourPreview=Number(e.target.value);
+$('lf-hour').textContent=String(Math.floor(hourPreview/60)).padStart(2,'0')+':'+String(hourPreview%60).padStart(2,'0')
+};
+$('lf-wax').oninput=e=>{preview=Number(e.target.value)/1000;$('lf-burn').textContent=Math.round(preview*100)+'%'};
+$('lf-real').onclick=()=>{
+preview=null;hourPreview=null;
+$('lf-clock').value=Math.floor(localMinutes());$('lf-hour').textContent='实时';
+$('lf-wax').value=Math.round(fraction()*1000);$('lf-burn').textContent='实时'
+};
+function pauseLabel(){
+$('lf-pause').setAttribute('aria-pressed',String(paused));
+$('lf-pause').innerHTML=paused?'<svg viewBox="0 0 24 24"><path d="M9 5L19 12L9 19Z"/></svg>':'<svg viewBox="0 0 24 24"><path d="M9 6V18M15 6V18"/></svg>'
+}
+$('lf-pause').onclick=()=>{paused=!paused;pauseLabel()};pauseLabel();
+function frame(now){
+if(!root.isConnected){closed=true;document.removeEventListener('visibilitychange',visibility);if(audio)audio.close().catch(()=>{});return}
+let dt=document.hidden?0:Math.min(.05,Math.max(0,(now-last)/1000));last=now;
+if(!paused){t+=dt;airflow(dt)}else{windX=windY=bend=bendV=stretch=stretchV=0}
+if(transition<1){
+transition=clamp(transition+dt/1.45);
+if(transition>=.5&&inner!==target){inner=target;applyAudio()}
+if(transition>=1)controls()
+}
+c.imageSmoothingEnabled=false;
+if(inner)interior();else exterior();
+if(transition<1){c.fillStyle=rgb([4,9,13],Math.sin(transition*PI)*.98);c.fillRect(0,0,W,H)}
+requestAnimationFrame(frame)
+}
+frame(performance.now());
+})();
+</script>
+</div>
