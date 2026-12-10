@@ -282,5 +282,15 @@
     "title": "舞彩浅山雪后初勘",
     "status": "scheduled",
     "cancelCode": ""
+  },
+  {
+    "date": "2026-12-12",
+    "type": "budao",
+    "source": "tent",
+    "slot": "",
+    "routeId": "budao-leader-tony-2026-12-12-9949d491e5de",
+    "title": "温榆秘境归来",
+    "status": "scheduled",
+    "cancelCode": ""
   }
 ]
