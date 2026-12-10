@@ -11,8 +11,9 @@ const scenes={
   'phase11-five-dimensions.html': require('./grotto-scenes/phase11-five-dimensions.json').join('\n'),
   'phase12-v4-living-flame.html': require('./grotto-scenes/phase12-v4-living-flame.json').join('\n')
 };
-let ready;
-module.exports=async function grotto(request,response,url,userId){
+function createHandler(getSql){
+ let ready;
+ return async function grotto(request,response,url,userId){
   const action=url.searchParams.get('grotto');
   if(request.method==='GET' && Object.hasOwn(scenes,action)){
     response.setHeader('Content-Type','text/html; charset=utf-8');
@@ -27,7 +28,7 @@ module.exports=async function grotto(request,response,url,userId){
     if(input.error)return sendJson(response,input.status,{ok:false});
     if(!requireSameOrigin(request))return sendJson(response,403,{ok:false});
   }
-  const sql=neon(getDatabaseUrl());
+  const sql=getSql();
   if(!ready)ready=sql`CREATE TABLE IF NOT EXISTS pasture_grotto_state (
     user_id uuid PRIMARY KEY REFERENCES pasture_users(id) ON DELETE CASCADE,
     seed bigint, planted_at timestamptz, candle_zone text, candle_at timestamptz
@@ -53,3 +54,6 @@ module.exports=async function grotto(request,response,url,userId){
   const row=rows[0];
   return sendJson(response,200,{tree:row?.seed!=null?{seed:Number(row.seed),plantedAt:Date.parse(row.planted_at)}:null});
 };
+}
+module.exports=createHandler(()=>neon(getDatabaseUrl()));
+module.exports.createHandler=createHandler;
