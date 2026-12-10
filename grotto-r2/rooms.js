@@ -13,32 +13,57 @@
     label.textContent = '选择一境 ';
     const select = document.createElement('select');
     const frame = document.createElement('iframe');
-    frame.style.cssText = 'display:block;width:100%;height:min(68dvh,720px);border:0;background:#080f19';
-    for (const [name, file] of rooms) select.add(new Option(name, file));
-    function onKey(event) {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      select.focus();
+    const shell = host.closest('.grotto-wonder') || host;
+    const toolbar = document.createElement('div');
+    toolbar.className = 'grotto-room-toolbar';
+    const toggle = document.createElement('button');
+    const back = shell.querySelector('[data-grotto-wonder-return]');
+    const note = document.createElement('span');
+    note.setAttribute('role','status');
+    const full = () => document.fullscreenElement || document.webkitFullscreenElement;
+    function fullscreenLabel(){
+      toggle.textContent = full() ? '退出全屏' : '全屏';
+      toggle.setAttribute('aria-pressed',String(!!full()));
     }
-    function attachKeyboard() {
-      frame.contentDocument?.addEventListener('keydown', onKey);
+    toggle.type='button';
+    toggle.hidden=!(shell.requestFullscreen || shell.webkitRequestFullscreen);
+    toggle.onclick=async ()=>{
+      try {
+        if(full()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        else await (shell.requestFullscreen || shell.webkitRequestFullscreen).call(shell);
+      } catch { note.textContent='浏览器未允许系统全屏，已铺满当前窗口。' }
+    };
+    fullscreenLabel();
+    document.addEventListener('fullscreenchange',fullscreenLabel);
+    document.addEventListener('webkitfullscreenchange',fullscreenLabel);
+    for(const [name,file] of rooms)select.add(new Option(name,file));
+    function show(){
+      frame.title=select.selectedOptions[0].text;
+      frame.src='/api/pasture-auth?grotto='+encodeURIComponent(select.value);
     }
-    function show() {
-      frame.title = select.selectedOptions[0].text;
-      frame.src = '/grotto-r2/' + select.value;
-    }
+    frame.addEventListener('load',()=>{
+      frame.contentDocument?.addEventListener('keydown',event=>{
+        if(event.key==='Escape' && !full()){event.preventDefault();select.focus()}
+      });
+    });
+    select.addEventListener('change',show);
     label.append(select);
-    frame.addEventListener('load', attachKeyboard);
-    select.addEventListener('change', show);
+    toolbar.append(label,toggle);
+    if(back) toolbar.append(back);
+    toolbar.append(note);
+    host.classList.add('grotto-rooms');
+    host.replaceChildren(toolbar,frame);
+    shell.classList.add('grotto-rooms-open');
     show();
-    host.replaceChildren(label, frame);
-    return {destroy() {
-      frame.removeEventListener('load', attachKeyboard);
-      frame.remove();
-      label.remove();
+    return {destroy(){
+      if(full()===shell)(document.exitFullscreen || document.webkitExitFullscreen).call(document)?.catch?.(()=>{});
+      document.removeEventListener('fullscreenchange',fullscreenLabel);
+      document.removeEventListener('webkitfullscreenchange',fullscreenLabel);
+      if(back)shell.append(back);
+      host.replaceChildren();
+      host.classList.remove('grotto-rooms');
+      shell.classList.remove('grotto-rooms-open');
     }};
   }
-  window.BudaoGrottoRooms = {mount};
-  const preview = document.getElementById('review-rooms');
-  if (preview) mount(preview);
+  window.BudaoGrottoRooms={mount};
 })();
