@@ -121,7 +121,7 @@
   "    const width = Math.min(innerWidth, Math.max(130,innerHeight - controls) * canvas.width / canvas.height);",
   "    stage.style.width = Math.floor(width) + 'px';",
   "  }",
-  "  new ResizeObserver(fit).observe(stage);",
+  "  new ResizeObserver(() => requestAnimationFrame(fit)).observe(stage);",
   "  window.addEventListener('resize',fit);",
   "  fit();",
   "})();",

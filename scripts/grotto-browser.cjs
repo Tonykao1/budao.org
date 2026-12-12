@@ -6,7 +6,7 @@ const fs=require('fs')
  try{
  const page=await browser.newPage({hasTouch:true})
  const errors=[]
- page.on('pageerror',e=>{errors.push(e.message);console.log('GQA ERROR',e.stack.slice(0,350))})
+ page.on('pageerror',e=>{errors.push(e.message);console.log('GQA ERROR',e.message,e.stack.slice(0,350))})
  await page.route('**/*',async route=>{
    let u=new URL(route.request().url()),action=u.searchParams.get('grotto')
    if(action?.endsWith('.html'))return route.fulfill({contentType:'text/html',body:require('../api/_security/grotto-scenes/'+action.replace('.html','.json')).join('\n')})
@@ -25,7 +25,7 @@ const fs=require('fs')
    await page.waitForTimeout(240)
    const box=await canvas.boundingBox()
    console.log("GQA",width,i,JSON.stringify(box),await canvas.evaluate(c=>c.ownerDocument.body.scrollHeight-c.ownerDocument.defaultView.innerHeight))
-   await canvas.tap({force:true})
+   if(i!==6)await canvas.tap({force:true})
    if(i===1){
      await f.getByText('记下旋律',{exact:true}).click()
      await canvas.press('a')
