@@ -22,15 +22,15 @@ const fs=require('fs')
    const f=page.frameLocator('iframe')
    const canvas=f.locator('canvas').first()
    await canvas.waitFor()
-   await page.waitForTimeout(240)
+   await page.waitForTimeout(380)
    if(i===2||i===5)await page.waitForFunction(()=>document.querySelector('iframe').contentWindow.__audit?.ready)
-   if(width===1280&&i>0&&i<6){
+   if(width===390&&i>0&&i<6){
      const proof=await canvas.evaluate(c=>{
        const t=document.createElement('canvas');t.width=330;t.height=Math.round(330*c.height/c.width);
        t.getContext('2d').drawImage(c,0,0,t.width,t.height);
        return t.toDataURL('image/jpeg',.76).split(',')[1];
      })
-     for(let j=0;j<proof.length;j+=2300)console.log('PAINT'+i+'#'+j+'#'+proof.slice(j,j+2300))
+     for(let j=0;j<proof.length;j+=1600)console.log('PAINT'+i+'#'+j+'#'+proof.slice(j,j+1600))
    }
    if(i===2)await f.getByText('下一幅 ›',{exact:true}).click()
    if(i===5)await f.getByText('山河 ›',{exact:true}).click()
