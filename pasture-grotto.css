@@ -106,3 +106,17 @@
 .grotto-room-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:max(3px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) 3px max(6px,env(safe-area-inset-left));color:#cddedc;background:#101e26}
 .grotto-room-toolbar button,.grotto-room-toolbar select{background:#142930;color:#dbe5dc;border:1px solid #456065;border-radius:4px;min-height:44px;padding:4px 9px;font:14px system-ui}
 .grotto-room-toolbar [role=status]:empty{display:none}
+
+.grotto-rooms [hidden]{display:none!important}
+.grotto-rooms{background:radial-gradient(ellipse at center,#142933,#060e14 75%)}
+.grotto-room-toolbar{background:#09161c;gap:4px;border-bottom:1px solid #314446}
+.grotto-room-toolbar button,.grotto-room-toolbar select,.grotto-reveal{
+  border:1px solid transparent;background:transparent;color:#c5d4ca;
+  font:14px/1.4 "Songti SC",serif;min-height:44px;cursor:pointer;border-radius:6px
+}
+.grotto-room-toolbar select{background:#172b30;border-color:#364b48;color:#efddaf}
+.grotto-room-toolbar button:is(:first-child,:nth-child(3)){font:25px Georgia;min-width:38px}
+.grotto-room-toolbar button:is(:hover,:focus-visible),.grotto-reveal:focus-visible{border-color:#a49777;color:#ffebbc}
+.grotto-reveal{position:absolute;z-index:2;top:max(2px,env(safe-area-inset-top));right:max(4px,env(safe-area-inset-right));width:44px;color:#fff9;background:#06161d60}
+.grotto-room-toolbar [role=status]:not(:empty){font-size:13px}
+@media(max-width:520px){.grotto-room-toolbar{gap:0;padding-inline:2px}.grotto-room-toolbar button,.grotto-room-toolbar select{padding-inline:5px;font-size:12px}.grotto-room-toolbar button:is(:first-child,:nth-child(3)){min-width:27px}}

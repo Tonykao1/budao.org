@@ -21,7 +21,7 @@ function createHandler(getSql){
     response.setHeader('X-Frame-Options','SAMEORIGIN');
     return response.status(200).send(scenes[action]);
   }
-  const read=action==='tree' && request.method==='GET';
+  const read=['tree','candle'].includes(action) && request.method==='GET';
   if(!read){
     if(!['plant','light'].includes(action))return sendJson(response,404,{ok:false});
     const input=requireJsonPost(request);
@@ -34,6 +34,15 @@ function createHandler(getSql){
     seed bigint, planted_at timestamptz, candle_zone text, candle_at timestamptz
   )`.catch(error=>{ready=null;throw error});
   await ready;
+  if(action==='candle'){
+    const [row]=await sql`SELECT now() AS clock,
+      CASE WHEN (candle_at AT TIME ZONE candle_zone)::date =
+        (now() AT TIME ZONE candle_zone)::date THEN candle_at END AS start,
+      (((now() AT TIME ZONE candle_zone)::date + 1)::timestamp AT TIME ZONE candle_zone) AS renew
+      FROM pasture_grotto_state WHERE user_id=${userId} AND candle_zone IS NOT NULL`;
+    return sendJson(response,200,{start:row?.start?Date.parse(row.start):null,
+      clock:row?Date.parse(row.clock):Date.now(),renew:row?Date.parse(row.renew):null});
+  }
   if(action==='light'){
     let zone;
     try{zone=new Intl.DateTimeFormat('en',{timeZone:url.searchParams.get('zone')||'UTC'}).resolvedOptions().timeZone}
@@ -43,8 +52,9 @@ function createHandler(getSql){
       candle_zone=coalesce(g.candle_zone,excluded.candle_zone),
       candle_at=CASE WHEN (g.candle_at AT TIME ZONE g.candle_zone)::date =
         (now() AT TIME ZONE g.candle_zone)::date THEN g.candle_at ELSE now() END
-      RETURNING candle_at AS start, now() AS clock`;
-    return sendJson(response,200,{start:Date.parse(row.start),clock:Date.parse(row.clock)});
+      RETURNING candle_at AS start, now() AS clock,
+        (((now() AT TIME ZONE candle_zone)::date + 1)::timestamp AT TIME ZONE candle_zone) AS renew`;
+    return sendJson(response,200,{start:Date.parse(row.start),renew:Date.parse(row.renew),clock:Date.parse(row.clock)});
   }
   const rows=read?await sql`SELECT seed,planted_at FROM pasture_grotto_state WHERE user_id=${userId}`:
     await sql`INSERT INTO pasture_grotto_state AS g(user_id,seed,planted_at)
@@ -57,3 +67,4 @@ function createHandler(getSql){
 }
 module.exports=createHandler(()=>neon(getDatabaseUrl()));
 module.exports.createHandler=createHandler;
+
