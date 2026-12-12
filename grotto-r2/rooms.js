@@ -76,6 +76,7 @@
         else back?.click();
       } else if (event.altKey && ['ArrowRight','ArrowLeft'].includes(event.key)) {
         event.preventDefault();
+        event.stopPropagation();
         step(event.key === 'ArrowRight' ? 1 : -1);
       }
     }
@@ -104,6 +105,7 @@
         }
         note.textContent = '';
         doc.body.classList.toggle('quiet',toolbar.hidden);
+        doc.addEventListener('keydown',event=>{if(event.altKey)key(event)},true);
         doc.addEventListener('keydown',key);
         current.style.visibility = 'visible';
       });
