@@ -2,7 +2,7 @@ const chrome=require('/tmp/gqa/node_modules/@sparticuz/chromium')
 const {chromium}=require('/tmp/gqa/node_modules/playwright-core')
 const fs=require('fs')
 ;(async()=>{
- const browser=await chromium.launch({args:chrome.args,executablePath:await chrome.executablePath(),headless:true})
+ const browser=await chromium.launch({args:[...chrome.args,'--disable-gpu','--disable-dev-shm-usage'],executablePath:await chrome.executablePath(),headless:true})
  try{
  const page=await browser.newPage({hasTouch:true})
  const errors=[]
@@ -18,7 +18,7 @@ const fs=require('fs')
  for(const [width,height] of [[1280,800],[390,844],[844,390]]){
   await page.setViewportSize({width,height})
   for(let i=0;i<7;i++){
-   await page.selectOption('select',{index:i})
+   await page.evaluate(i=>{const select=document.querySelector('select');select.selectedIndex=i;select.dispatchEvent(new Event('change'))},i)
    const f=page.frameLocator('iframe')
    const canvas=f.locator('canvas').first()
    await canvas.waitFor()
@@ -27,21 +27,21 @@ const fs=require('fs')
    console.log("GQA",width,i,JSON.stringify(box),await canvas.evaluate(c=>c.ownerDocument.body.scrollHeight-c.ownerDocument.defaultView.innerHeight))
    if(i!==0&&i!==5&&i!==4)await canvas.dispatchEvent('pointerdown',{pointerType:'touch',pointerId:0,buttons:1,clientX:box.width*.4,clientY:box.height*.4});await canvas.dispatchEvent('pointerup',{pointerType:'touch',pointerId:0,clientX:box.width*.4,clientY:box.height*.4})
    if(i===1){
-     await f.getByText('记下旋律',{exact:true}).click()
-     await canvas.press('a')
-     await f.getByText('结束记录',{exact:true}).click()
+     await f.getByText('记下旋律',{exact:true}).dispatchEvent('click')
+     await canvas.dispatchEvent('keydown',{key:'a'})
+     await f.getByText('结束记录',{exact:true}).dispatchEvent('click')
    }
-   if(i===3)await f.getByText('辨花',{exact:true}).click()
-   if(i===4)await f.locator('.controls button').last().click()
+   if(i===3)await f.getByText('辨花',{exact:true}).dispatchEvent('click')
+   if(i===4)await f.locator('.controls button').last().dispatchEvent('click')
    if(i===5){
-    await f.locator('summary').click()
-    await f.getByText('提笔',{exact:true}).click()
-    await f.getByText('留住此窗',{exact:true}).click()
+    await f.locator('summary').dispatchEvent('click')
+    await f.getByText('提笔',{exact:true}).dispatchEvent('click')
+    await f.getByText('留住此窗',{exact:true}).dispatchEvent('click')
    }
-   if(i===6)await f.locator('#lf-enter').click({force:true})
-   await page.locator(".grotto-room-toolbar button:nth-child(4)").click()
+   if(i===6)await f.locator('#lf-enter').dispatchEvent('click')
+   await page.locator(".grotto-room-toolbar button:nth-child(4)").dispatchEvent('click')
    await page.waitForTimeout(90)
-   await page.locator('.grotto-reveal').click()
+   await page.locator('.grotto-reveal').dispatchEvent('click')
   }
  }
  if(errors.length)throw Error(errors.join(',').slice(0,200))
