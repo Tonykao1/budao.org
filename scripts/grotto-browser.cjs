@@ -24,9 +24,19 @@ const fs=require('fs')
    await canvas.waitFor()
    await page.waitForTimeout(380)
    if(i===2||i===5)await page.waitForFunction(()=>document.querySelector('iframe').contentWindow.__audit?.ready)
-   if(width===390&&i>0&&i<6){
+   if(i===3){
+     const box=await canvas.boundingBox()
+     await canvas.tap({position:{x:box.width*94/660,y:box.height*60/440}})
+     await canvas.press('2')
+     await canvas.press('3')
+     await canvas.press('4')
+     await f.locator('button').filter({hasText:'花开'}).click()
+     await page.waitForTimeout(450)
+     console.log('STONE',width,await canvas.evaluate(c=>c.ownerDocument.defaultView.saveGrotto().lights.filter(l=>l.open).length))
+   }
+   if(width===1280&&(i===2||i===3)){
      const proof=await canvas.evaluate(c=>{
-       const t=document.createElement('canvas');t.width=330;t.height=Math.round(330*c.height/c.width);
+       const t=document.createElement('canvas');t.width=520;t.height=Math.round(520*c.height/c.width);
        t.getContext('2d').drawImage(c,0,0,t.width,t.height);
        return t.toDataURL('image/jpeg',.76).split(',')[1];
      })
@@ -52,7 +62,12 @@ const fs=require('fs')
    }
    if(i===6)await f.locator('#lf-enter').click()
    await page.locator(".grotto-room-toolbar button:nth-child(4)").click()
-   await page.waitForTimeout(90)
+   await page.waitForTimeout(180)
+   if(i===2||i===3){
+    const rect=await canvas.boundingBox()
+    console.log('FIT',width,i,JSON.stringify(rect))
+    if(Math.abs(rect.width-width)>1||Math.abs(rect.height-height)>1)throw Error('canvas does not fill screen')
+   }
    await page.locator('.grotto-reveal').click()
   }
  }
