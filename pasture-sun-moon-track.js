@@ -6,8 +6,7 @@
   'use strict';
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 
-  // Screen-space Sun/Moon movement is a deliberate, scenic convention.
-  // Astronomy remains authoritative for stars and for the Moon's illuminated face.
+  // Only the Sun follows a scenic arch. The Moon uses the stars' observer and field of view.
   function segmentAt(now,astronomy){
     if(!Number.isFinite(now)||!astronomy)return null;
     const rise=Number(astronomy.sunriseToday),set=Number(astronomy.sunsetToday);
@@ -15,10 +14,7 @@
     if(now>=rise&&now<set){
       return{body:'sun',progress:clamp((now-rise)/(set-rise),0,1),startMs:rise,endMs:set};
     }
-    const start=now<rise?Number(astronomy.sunsetYesterday):set;
-    const end=now<rise?rise:Number(astronomy.sunriseTomorrow);
-    if(!(start>0&&end>start&&now>=start&&now<end))return null;
-    return{body:'moon',progress:clamp((now-start)/(end-start),0,1),startMs:start,endMs:end};
+    return null;
   }
 
   // The disc starts at the extreme left, crosses the sky in one arch,

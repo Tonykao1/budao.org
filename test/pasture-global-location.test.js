@@ -3,6 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const loc=require('../pasture-location');
 const track=require('../pasture-sun-moon-track');
+const sky=require('../pasture-sky-engine');
 const now=Date.UTC(2026,11,2,2,12);
 test('same UTC instant resolves California and Beijing separately without GPS',()=>{
  const ca=loc.choose(null,null,'America/Los_Angeles',now),bj=loc.choose(null,null,'Asia/Shanghai',now);
@@ -11,7 +12,13 @@ test('same UTC instant resolves California and Beijing separately without GPS',(
  // Fixed illustrative local sunrise/sunset fixtures converted to UTC.
  const caTrack=track.segmentAt(now,{sunriseToday:Date.UTC(2026,11,1,14,40),sunsetToday:Date.UTC(2026,11,2,0,44),sunriseTomorrow:Date.UTC(2026,11,2,14,41)});
  const bjTrack=track.segmentAt(now,{sunriseToday:Date.UTC(2026,11,1,23,18),sunsetToday:Date.UTC(2026,11,2,8,50)});
- assert.equal(caTrack.body,'moon');assert.equal(bjTrack.body,'sun');
+ assert.equal(caTrack,null);assert.equal(bjTrack.body,'sun');
+ // The Moon is below the horizon in California, yet up in the Beijing daylight.
+ const at=place=>sky.computeSkyState({...place,timeMs:now});
+ assert.ok(at(ca).moon.upperLimbDeg<0);
+ assert.equal(sky.projectMoon(at(ca),480,92),null);
+ assert.ok(at(bj).moon.upperLimbDeg>0);
+ assert.ok(sky.projectMoon(at(bj),480,92));
 });
 test('actual device overrides timezone, stale and foreign-zone cache cannot override region',()=>{
  const saved={latitude:39.9,longitude:116.4,deviceZone:'Asia/Shanghai',savedAt:now-100};

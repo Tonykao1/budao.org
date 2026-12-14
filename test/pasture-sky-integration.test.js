@@ -11,7 +11,7 @@ const stars = require('../pasture-stars.js');
 
 test('landscape loads shared sky modules and removes legacy fixed stars and moon projection', () => {
   assert.match(main, /<script src="\/pasture-stars\.js"><\/script>/);
-  assert.match(main, /<script src="\/pasture-sky-engine\.js"><\/script>/);
+  assert.match(main, /<script src="\/pasture-sky-engine\.js\?v=[^"]+"><\/script>/);
   assert.doesNotMatch(main, /function stars\(darkness,cloud\)/);
   assert.doesNotMatch(main, /function moonScreenPosition\(/);
   assert.doesNotMatch(main, /moonXY=moonScreenPosition/);
@@ -28,9 +28,12 @@ test('landscape celestial mask matches the actual sea-sky boundary at y 92', () 
   assert.ok(p && p.y < boundary);
 });
 
-test('shared sky state is cached on a 30-60 second cadence while weather stays 10 minutes', () => {
+test('shared sky state refreshes faster at the lunar horizon while weather stays 10 minutes', () => {
   assert.match(main, /skyState=null/);
-  assert.match(main, /setInterval\(refreshSkyState,45000\)/);
+  assert.match(main, /setTimeout\(refreshSkyState,sky\.skyRefreshDelay\(skyState\)\)/);
+  assert.equal(sky.skyRefreshDelay({moon:{upperLimbDeg:20}}),45000);
+  assert.equal(sky.skyRefreshDelay({moon:{upperLimbDeg:-.3}}),3000);
+  assert.equal(sky.skyRefreshDelay({moon:{upperLimbDeg:.3}}),3000);
   assert.match(main, /setInterval\(refresh,600000\)/);
   assert.doesNotMatch(main, /setInterval\(refreshSkyState,120\)/);
 });
@@ -53,7 +56,7 @@ test('parent sends the same skyState to portrait', () => {
 });
 
 test('portrait consumes shared sky engine and no longer owns separate astronomy', () => {
-  assert.match(portrait, /<script src="\/pasture-sky-engine\.js"><\/script>/);
+  assert.match(portrait, /<script src="\/pasture-sky-engine\.js\?v=[^"]+"><\/script>/);
   assert.doesNotMatch(portrait, /function moonEphemeris\(/);
   assert.doesNotMatch(portrait, /function moonScreenPosition\(/);
   assert.match(portrait, /state\?\.skyState/);

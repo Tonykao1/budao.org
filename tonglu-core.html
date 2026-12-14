@@ -20,8 +20,9 @@ body{touch-action:none}
 <iframe id="portraitFrame" title="牧场竖屏" tabindex="-1" aria-hidden="true"></iframe>
 <canvas id="environmentLayer" width="480" height="300" aria-hidden="true"></canvas>
 <script src="/pasture-stars.js"></script>
-<script src="/pasture-sky-engine.js"></script>
-<script src="/pasture-sun-moon-track.js"></script>
+<script src="/vendor/astronomy.browser.min.js?v=826e26ff"></script>
+<script src="/pasture-sky-engine.js?v=20261214moon1"></script>
+<script src="/pasture-sun-moon-track.js?v=20261214moon1"></script>
 <script src="/pasture-location.js?v=20261202solar1"></script>
 <script src="/pasture-nature-events.js"></script>
 <script src="/pasture-praise-render.js?v=20261128praise41"></script>
@@ -71,7 +72,7 @@ function syncComposition(){
   portraitMode=nextPortrait;
   if(portraitMode){
     if(!portraitFrame.dataset.initialized){
-      portraitFrame.src='/tonglu-pasture-portrait.html?v=20261202solar1';
+      portraitFrame.src='/tonglu-pasture-portrait.html?v=20261214moon1';
       portraitFrame.dataset.initialized='1';
     }
     portraitFrame.style.display='block';
@@ -332,20 +333,6 @@ function sunAlpha(code,cloud){
   if(code===1||cloud>=40)return .58;
   return 1;
 }
-function moon(cx,cy,phase,p,visual){
-  const r=8,a=phase*Math.PI*2,side=Math.abs(Math.sin(a)),lz=-Math.cos(a);
-  const lx=side*(p?.lightX||0),ly=side*(p?.lightY||0);
-  const brightAlpha=Math.max(0,Math.min(1,Number.isFinite(Number(visual?.brightAlpha))?Number(visual.brightAlpha):1));
-  const darkAlpha=Math.max(0,Math.min(1,Number.isFinite(Number(visual?.darkAlpha))?Number(visual.darkAlpha):1));
-  for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++){
-    const nx=x/(r+.2),ny=y/(r+.2),rr=nx*nx+ny*ny;
-    if(rr>1)continue;
-    const nz=Math.sqrt(Math.max(0,1-rr));
-    const lit=(nx*lx+ny*ly+nz*lz)>0,alpha=lit?brightAlpha:darkAlpha;
-    if(alpha<=0)continue;
-    rect(cx+x,cy+y,1,1,lit?'rgba(255,241,184,'+alpha+')':'rgba(82,97,123,'+alpha+')');
-  }
-}
 function drawCelestial(now,cloud,c){
   const sky=window.BudaoPastureSky;
   if(!skyState||!sky)return;
@@ -390,10 +377,7 @@ function drawCelestial(now,cloud,c){
     if(alpha>.02){ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle='#f7fbff';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(mf.tailX*480,mf.tailY*LANDSCAPE_SKY_BOTTOM);ctx.lineTo(mf.x*480,mf.y*LANDSCAPE_SKY_BOTTOM);ctx.stroke();rect(mf.x*480,mf.y*LANDSCAPE_SKY_BOTTOM,1,1,'#ffffff');ctx.restore()}
   }
 
-  const moonXY=segment?.body==='moon'?window.BudaoPastureTrack.positionAt({
-    progress:segment.progress,width:480,skyBottom:LANDSCAPE_SKY_BOTTOM,radiusPx:8
-  }):null;
-  if(moonXY){const mv=sky.moonVisualProfile(skyState.sun.altitudeDeg);moon(Math.round(moonXY.x),Math.round(moonXY.y),Number(skyState.moon.phase)||0,skyState.moon,mv)}
+  sky.drawMoon(rect,skyState,480,LANDSCAPE_SKY_BOTTOM);
   ctx.restore();
 }
 function updateMeteor(now){
@@ -412,13 +396,16 @@ function updateMeteor(now){
     if(state&&state.meteorEvent){delete state.meteorEvent;sendPortraitEnvironment()}
   }
 }
+let skyTimer;
 function refreshSkyState(){
+  clearTimeout(skyTimer);
   const sky=window.BudaoPastureSky,stars=window.BudaoPastureStars;
-  if(!state||!sky||!Array.isArray(stars)||!state.location)return;
+  if(!state||!sky||!state.location)return;
   skyState=sky.computeSkyState({
     timeMs:Date.now(),latitude:Number(state.location.latitude),longitude:Number(state.location.longitude),
     cloudCover:Number(state.current?.cloudCover)||0,weatherCode:Number(state.current?.weatherCode)||0,stars
   });
+  skyTimer=setTimeout(refreshSkyState,sky.skyRefreshDelay(skyState));
   sendPortraitEnvironment();
   draw();
 }
@@ -448,10 +435,10 @@ function draw(){
   if(!state)return;
   const now=Date.now(),a=state.astronomy,c=state.current;
   const sunrise=+a.sunriseToday||0,sunset=+a.sunsetToday||0,prev=+a.sunsetYesterday||0,next=+a.sunriseTomorrow||0;
-  const day=sunrise&&sunset&&now>=sunrise&&now<=sunset;
+  const day=sunrise&&sunset?now>=sunrise&&now<=sunset:skyState?.sun.altitudeDeg>=-.833;
   let darkness=0,progress=.5;
   if(day){
-    progress=Math.max(0,Math.min(1,(now-sunrise)/(sunset-sunrise)));
+    if(sunrise&&sunset)progress=Math.max(0,Math.min(1,(now-sunrise)/(sunset-sunrise)));
     const edge=Math.min(progress,1-progress);
     if(edge<.12){ctx.fillStyle='rgba(244,177,112,'+((.12-edge)*.75)+')';ctx.fillRect(0,0,480,300)}
   }else{
@@ -474,14 +461,12 @@ function build(raw,lat,lon,source){
   const offset=Number(raw.utc_offset_seconds||0);
   const epoch=v=>{if(!v)return null;const t=Date.parse(v+'Z');return Number.isFinite(t)?t-offset*1000:null};
   const rise=raw.daily?.sunrise||[],set=raw.daily?.sunset||[];
-  const now=Date.now(),syn=29.53058867,known=Date.UTC(2000,0,6,18,14,0);
-  const phase=((((now-known)/86400000)/syn)%1+1)%1;
   return{location:{latitude:lat,longitude:lon,timezone:raw.timezone||'UTC'},current:{
     weatherCode:raw.current?.weather_code??0,cloudCover:raw.current?.cloud_cover??0,
     windKmh:raw.current?.wind_speed_10m??0
   },astronomy:{
     sunsetYesterday:epoch(set[0]),sunriseToday:epoch(rise[1]),sunsetToday:epoch(set[1]),
-    sunriseTomorrow:epoch(rise[2]),moonPhase:phase
+    sunriseTomorrow:epoch(rise[2])
   },source};
 }
 async function weatherAt(lat,lon,source){
@@ -490,7 +475,7 @@ async function weatherAt(lat,lon,source){
   u.searchParams.set('current','weather_code,cloud_cover,wind_speed_10m,is_day');
   u.searchParams.set('daily','sunrise,sunset');u.searchParams.set('timezone','auto');
   u.searchParams.set('past_days','1');u.searchParams.set('forecast_days','2');
-  const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error('weather');
+  const r=await fetch(u,{cache:'no-store',signal:AbortSignal.timeout?.(8000)});if(!r.ok)throw new Error('weather');
   state=build(await r.json(),lat,lon,source);
   sendLandscapeEnvironment();
   refreshSkyState();
@@ -526,12 +511,20 @@ async function refresh(){
   if(locationPolicy.valid(device))saveLocation(device,zone);
   const selected=locationPolicy.choose(device,readSavedLocation(),zone);
   if(!selected)return; // Unknown location: never fabricate Beijing's sky.
-  try{await weatherAt(selected.latitude,selected.longitude,selected.source)}catch(e){}
+  try{
+    await weatherAt(selected.latitude,selected.longitude,selected.source);
+  }catch(e){
+    const local=window.BudaoPastureSky?.localEnvironment(selected,zone,Date.now());
+    if(!local)return;
+    state=local;
+    sendLandscapeEnvironment();
+    refreshSkyState();
+  }
 }
 syncComposition();
 refresh();
 setInterval(refresh,600000);
-setInterval(refreshSkyState,45000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshSkyState()});
 setInterval(()=>{if(!portraitMode)draw()},33);
 })();
 </script>
