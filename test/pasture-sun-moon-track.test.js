@@ -28,16 +28,10 @@ test('Sun enters on extreme left at sunrise, reaches center at noon, exits on ri
   assert.ok(a.y<92&&b.y>=0);
 });
 
-test('Moon enters from left at sunset, crosses midnight, and exits right before sunrise',()=>{
-  assert.deepEqual({body:track.segmentAt(hour(28,18),astronomy).body,progress:track.segmentAt(hour(28,18),astronomy).progress},{body:'moon',progress:0});
-  assert.equal(track.segmentAt(hour(29,0),astronomy).progress,.5);
-  assert.ok(track.segmentAt(hour(29,6)-1,astronomy).progress>.999);
-  assert.equal(track.segmentAt(hour(28,0),astronomy).body,'moon');
-  assert.equal(track.segmentAt(hour(28,0),astronomy).progress,.5);
-  const mid=track.positionAt({progress:.5,width:300,skyBottom:124,radiusPx:8});
-  assert.equal(mid.x,150);
-  assert.ok(mid.y>0&&mid.y<124);
-  assert.equal(track.segmentAt(hour(28,6),astronomy).body,'sun');
+test('sunset, midnight and predawn never manufacture a Moon from solar times',()=>{
+  for(const t of [hour(28,18),hour(29,0),hour(28,6)-1,hour(28,0)]) {
+    assert.equal(track.segmentAt(t,astronomy),null);
+  }
 });
 
 test('invalid or stale sunrise sunset data does not invent solar events',()=>{
@@ -48,18 +42,19 @@ test('invalid or stale sunrise sunset data does not invent solar events',()=>{
   assert.equal(track.positionAt({progress:0,width:0,skyBottom:96,radiusPx:8}),null);
 });
 
-test('landscape and portrait use same track while preserving star projection and Moon phase renderer',()=>{
+test('landscape and portrait retain the Sun arch and project the Moon independently',()=>{
   for(const file of ['tonglu-core.html','tonglu-pasture-portrait.html']){
     const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-    assert.match(source,/<script src="\/pasture-sun-moon-track\.js"><\/script>/);
+    assert.match(source,/<script src="\/pasture-sun-moon-track\.js\?v=[^"]+"><\/script>/);
     assert.match(source,/BudaoPastureTrack\?\.segmentAt\(now,state\.astronomy\)/);
     assert.match(source,/segment\?\.body==='sun'/);
-    assert.match(source,/segment\?\.body==='moon'/);
+    assert.doesNotMatch(source,/segment\?\.body==='moon'/);
+    const lib=source.indexOf('/vendor/astronomy.browser.min.js');
+    assert.ok(lib>=0&&lib<source.indexOf('/pasture-sky-engine.js'));
     assert.match(source,/sky\.projectHorizontal\(/);
     assert.match(source,/sky\.starTwinkle\(/);
-    assert.match(source,/\.moon\.phase\)\|\|0/);
+    assert.match(source,/sky\.drawMoon\(rect,(skyState|shared),/);
     assert.doesNotMatch(source,/const sunXY=project\(/);
-    assert.doesNotMatch(source,/const moonXY=(?:project\(|sky\.projectDiscHorizontal\()/);
   }
 });
 

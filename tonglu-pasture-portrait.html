@@ -14,8 +14,10 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;image-renderi
 </head>
 <body>
 <canvas id="pasture" aria-label="牧场"></canvas>
-<script src="/pasture-sky-engine.js"></script>
-<script src="/pasture-sun-moon-track.js"></script>
+<script src="/pasture-stars.js"></script>
+<script src="/vendor/astronomy.browser.min.js?v=826e26ff"></script>
+<script src="/pasture-sky-engine.js?v=20261214moon1"></script>
+<script src="/pasture-sun-moon-track.js?v=20261214moon1"></script>
 <script src="/pasture-location.js?v=20261202solar1"></script>
 <script src="/pasture-nature-events.js"></script>
 <script src="/pasture-praise-render.js?v=20261128praise41"></script>
@@ -483,20 +485,6 @@ function sunAlpha(code,cloud){
  if(code===1||cloud>=40)return .58;
  return 1;
 }
-function moon(cx,cy,phase,p,visual){
-  const r=8,a=phase*Math.PI*2,side=Math.abs(Math.sin(a)),lz=-Math.cos(a);
-  const lx=side*(p?.lightX||0),ly=side*(p?.lightY||0);
-  const brightAlpha=Math.max(0,Math.min(1,Number.isFinite(Number(visual?.brightAlpha))?Number(visual.brightAlpha):1));
-  const darkAlpha=Math.max(0,Math.min(1,Number.isFinite(Number(visual?.darkAlpha))?Number(visual.darkAlpha):1));
-  for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++){
-    const nx=x/(r+.2),ny=y/(r+.2),rr=nx*nx+ny*ny;
-    if(rr>1)continue;
-    const nz=Math.sqrt(Math.max(0,1-rr));
-    const lit=(nx*lx+ny*ly+nz*lz)>0,alpha=lit?brightAlpha:darkAlpha;
-    if(alpha<=0)continue;
-    rect(cx+x,cy+y,1,1,lit?'rgba(255,241,184,'+alpha+')':'rgba(82,97,123,'+alpha+')');
-  }
-}
 function drawSharedCelestial(now,cloud,c){
  const sky=window.BudaoPastureSky,shared=state?.skyState;
  if(!sky||!shared)return;
@@ -518,18 +506,15 @@ function drawSharedCelestial(now,cloud,c){
  }
  const mf=sky.meteorFrame(state?.meteorEvent,now);
  if(mf){const cloudOpacity=sky.cloudOpacityAt({xNorm:mf.x,yNorm:mf.y,cloudCover:cloud,weatherCode:c.weatherCode,timeMs:now});const visibility=sky.meteorVisibility({sunAltitudeDeg:shared.sun.altitudeDeg,cloudOpacity,moon:shared.moon});const alpha=mf.alpha*visibility;if(alpha>.02){ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle='#f7fbff';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(mf.tailX*W,mf.tailY*skyBottom);ctx.lineTo(mf.x*W,mf.y*skyBottom);ctx.stroke();rect(mf.x*W,mf.y*skyBottom,1,1,'#ffffff');ctx.restore()}}
- const moonXY=segment?.body==='moon'?window.BudaoPastureTrack.positionAt({
-  progress:segment.progress,width:W,skyBottom,radiusPx:8
- }):null;
- if(moonXY){const mv=sky.moonVisualProfile(shared.sun.altitudeDeg);moon(Math.round(moonXY.x),Math.round(moonXY.y),Number(shared.moon.phase)||0,shared.moon,mv)}
+ sky.drawMoon(rect,shared,W,skyBottom);
  ctx.restore();
 }
 function weatherOverlay(){
  if(!state)return;
  const now=Date.now(),a=state.astronomy,c=state.current;
  const sunrise=+a.sunriseToday||0,sunset=+a.sunsetToday||0,prev=+a.sunsetYesterday||0,next=+a.sunriseTomorrow||0;
- const day=sunrise&&sunset&&now>=sunrise&&now<=sunset;let darkness=0,progress=.5;
- if(day){progress=Math.max(0,Math.min(1,(now-sunrise)/(sunset-sunrise)));const edge=Math.min(progress,1-progress);if(edge<.12)rect(0,0,W,H,'rgba(244,177,112,'+((.12-edge)*.75)+')')}
+ const day=sunrise&&sunset?now>=sunrise&&now<=sunset:state.skyState?.sun.altitudeDeg>=-.833;let darkness=0,progress=.5;
+ if(day){if(sunrise&&sunset)progress=Math.max(0,Math.min(1,(now-sunrise)/(sunset-sunrise)));const edge=Math.min(progress,1-progress);if(edge<.12)rect(0,0,W,H,'rgba(244,177,112,'+((.12-edge)*.75)+')')}
  else{
   let ns,ne;if(now<sunrise){ns=prev;ne=sunrise}else{ns=sunset;ne=next}
   if(ns&&ne&&ne>ns){progress=Math.max(0,Math.min(1,(now-ns)/(ne-ns)));const edge=Math.min(progress,1-progress);darkness=Math.max(.20,Math.min(.62,.62*(edge/.22)))}else darkness=.52;
@@ -568,14 +553,25 @@ canvas.addEventListener('pointermove',e=>{const h=twigHit(e.clientX,e.clientY);i
 canvas.addEventListener('pointerleave',()=>{twigHover=false;canvas.style.cursor='default';draw()});
 canvas.addEventListener('click',e=>{if(twigHit(e.clientX,e.clientY))top.location.assign('/home.html')});
 
+// Embedded portrait uses the parent's snapshot. Standalone portrait has
+// no parent publisher, so sample the same sky engine locally.
+let skyTimer;
+function refreshSkyState(){
+ clearTimeout(skyTimer);
+ if(embedded||!state)return;
+ const sky=window.BudaoPastureSky;
+ state.skyState=sky.computeSkyState({timeMs:Date.now(),...state.location,...state.current,stars:window.BudaoPastureStars});
+ skyTimer=setTimeout(refreshSkyState,sky.skyRefreshDelay(state.skyState));
+ draw();
+}
 function build(raw,lat,lon,source){
  const offset=Number(raw.utc_offset_seconds||0),epoch=v=>{if(!v)return null;const t=Date.parse(v+'Z');return Number.isFinite(t)?t-offset*1000:null};
- const rise=raw.daily?.sunrise||[],set=raw.daily?.sunset||[],now=Date.now(),syn=29.53058867,known=Date.UTC(2000,0,6,18,14,0);
- return{location:{latitude:lat,longitude:lon,timezone:raw.timezone||'UTC'},current:{weatherCode:raw.current?.weather_code??0,cloudCover:raw.current?.cloud_cover??0},astronomy:{sunsetYesterday:epoch(set[0]),sunriseToday:epoch(rise[1]),sunsetToday:epoch(set[1]),sunriseTomorrow:epoch(rise[2]),moonPhase:((((now-known)/86400000)/syn)%1+1)%1},source};
+ const rise=raw.daily?.sunrise||[],set=raw.daily?.sunset||[];
+ return{location:{latitude:lat,longitude:lon,timezone:raw.timezone||'UTC'},current:{weatherCode:raw.current?.weather_code??0,cloudCover:raw.current?.cloud_cover??0},astronomy:{sunsetYesterday:epoch(set[0]),sunriseToday:epoch(rise[1]),sunsetToday:epoch(set[1]),sunriseTomorrow:epoch(rise[2])},source};
 }
 async function weatherAt(lat,lon,source){
  const u=new URL('https://api.open-meteo.com/v1/forecast');u.searchParams.set('latitude',lat);u.searchParams.set('longitude',lon);u.searchParams.set('current','weather_code,cloud_cover,wind_speed_10m,is_day');u.searchParams.set('daily','sunrise,sunset');u.searchParams.set('timezone','auto');u.searchParams.set('past_days','1');u.searchParams.set('forecast_days','2');
- const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error('weather');state=build(await r.json(),lat,lon,source);draw();
+ const r=await fetch(u,{cache:'no-store',signal:AbortSignal.timeout?.(8000)});if(!r.ok)throw new Error('weather');state=build(await r.json(),lat,lon,source);refreshSkyState();
 }
 const LOCATION_KEY='budao:pasture-location:v1';
 const locationPolicy=window.BudaoPastureLocation;
@@ -605,11 +601,19 @@ async function refresh(){
   if(locationPolicy.valid(device))saveLocation(device,zone);
   const selected=locationPolicy.choose(device,readSavedLocation(),zone);
   if(!selected)return; // Unknown location: never fabricate Beijing's sky.
-  try{await weatherAt(selected.latitude,selected.longitude,selected.source)}catch(e){}
+  try{
+    await weatherAt(selected.latitude,selected.longitude,selected.source);
+  }catch(e){
+    const local=window.BudaoPastureSky?.localEnvironment(selected,zone,Date.now());
+    if(!local)return;
+    state=local;
+    refreshSkyState();
+  }
 }
 addEventListener('resize',resize,{passive:true});
 resize();
 if(!embedded){
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshSkyState()});
  refresh();
  setInterval(refresh,600000);
 }

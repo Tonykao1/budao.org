@@ -29,11 +29,22 @@ test('moon appearance returns continuously through twilight and reaches full nig
   assert.ok(Math.abs(left.darkAlpha-right.darkAlpha) < 0.01);
 });
 
-test('both pasture renderers consume the shared solar-altitude moon profile', () => {
-  for (const file of ['tonglu.html','tonglu-pasture-portrait.html']) {
+test('both pasture renderers use the same Moon, including its daylight alpha', () => {
+  for (const file of ['tonglu-core.html','tonglu-pasture-portrait.html']) {
     const source = fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-    assert.match(source, /moonVisualProfile\(/, `${file} must use moonVisualProfile`);
-    assert.match(source, /darkAlpha/, `${file} must apply dark-side alpha`);
-    assert.match(source, /brightAlpha/, `${file} must apply bright-side alpha`);
+    assert.match(source, /sky\.drawMoon\(rect,/, file);
+    assert.doesNotMatch(source, /function moon\(|moonPhase:|29\.530588/);
   }
+  const moon = {azimuthDeg:0,altitudeDeg:30,upperLimbDeg:31,angularRadiusDeg:.26,
+    illumination:.25,lightX:1,lightY:0};
+  const colors = altitudeDeg => {
+    const out = [];
+    sky.drawMoon((x,y,w,h,c)=>out.push(c),{centerAzimuthDeg:0,moon,sun:{altitudeDeg}},480,92);
+    return out;
+  };
+  const day=colors(10),night=colors(-20);
+  assert.ok(day.length>40&&day.length<65);
+  assert.ok(day.every(c=>c==='rgba(255,241,184,0.45)'));
+  assert.equal(night.length,213);
+  assert.equal(night.filter(c=>c==='rgba(82,97,123,1)').length,213-day.length);
 });

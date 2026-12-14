@@ -1,8 +1,10 @@
 (function(root,factory){
-  const api=factory();
+  // MIT Astronomy Engine, upstream source/js/astronomy.browser.min.js at
+  // https://github.com/cosinekitty/astronomy/commit/826e26ff3a6dc03ee46658b1138fef582d96c5d9
+  const api=factory(root ? root.Astronomy : require('./vendor/astronomy.browser.min.js'));
   if(typeof module==='object'&&module.exports)module.exports=api;
   if(root)root.BudaoPastureSky=api;
-})(typeof window!=='undefined'?window:null,function(){
+})(typeof window!=='undefined'?window:null,function(astro){
   'use strict';
   const DEG=Math.PI/180, RAD=180/Math.PI, DAY=86400000;
   const J2000=Date.UTC(2000,0,1,12);
@@ -23,13 +25,89 @@
   function equatorialToHorizontal({ra,dec,timeMs,latitude,longitude}){if(!Number.isFinite(ra)||!Number.isFinite(dec)||!Number.isFinite(timeMs)||!validLatLon(latitude,longitude))return{altitudeDeg:NaN,azimuthDeg:NaN};const d=daysSinceJ2000(timeMs),phi=latitude*DEG,theta=siderealTime(d,longitude);const H=normRad(theta-ra);const altitude=Math.asin(Math.sin(phi)*Math.sin(dec)+Math.cos(phi)*Math.cos(dec)*Math.cos(H));const azimuth=Math.atan2(Math.sin(H),Math.cos(H)*Math.sin(phi)-Math.tan(dec)*Math.cos(phi))+Math.PI;return{altitudeDeg:altitude*RAD,azimuthDeg:normDeg(azimuth*RAD),hourAngle:H};}
   function sunEquatorial(timeMs){const d=daysSinceJ2000(timeMs),e=obliquity(d);const M=(357.5291+0.98560028*d)*DEG;const L=M+(1.9148*Math.sin(M)+0.02*Math.sin(2*M)+0.0003*Math.sin(3*M))*DEG+102.9372*DEG+Math.PI;return{ra:rightAscension(L,0,e),dec:declination(L,0,e),longitude:L};}
   function sunEphemeris({timeMs,latitude,longitude}){const eq=sunEquatorial(timeMs),h=equatorialToHorizontal({ra:eq.ra,dec:eq.dec,timeMs,latitude,longitude});return{...h,ra:eq.ra,dec:eq.dec};}
-  function moonEquatorial(timeMs){const d=daysSinceJ2000(timeMs),e=obliquity(d);const L=(218.316+13.176396*d)*DEG;const M=(134.963+13.064993*d)*DEG;const F=(93.272+13.229350*d)*DEG;const lon=L+6.289*DEG*Math.sin(M),lat=5.128*DEG*Math.sin(F);return{ra:rightAscension(lon,lat,e),dec:declination(lon,lat,e),longitude:lon,latitude:lat};}
-  function unitVector(ra,dec){return[Math.cos(dec)*Math.cos(ra),Math.cos(dec)*Math.sin(ra),Math.sin(dec)];}
-  function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
-  function cross(a,b){return[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
-  function normalize(a){const n=Math.hypot(...a)||1;return a.map(v=>v/n);}
-  function subProjection(a,b){const k=dot(a,b);return[a[0]-k*b[0],a[1]-k*b[1],a[2]-k*b[2]];}
-  function moonEphemeris({timeMs,latitude,longitude}){if(!Number.isFinite(timeMs)||!validLatLon(latitude,longitude))return{altitudeDeg:NaN,azimuthDeg:NaN,ra:NaN,dec:NaN,phase:NaN,illumination:NaN,lightX:NaN,lightY:NaN};const d=daysSinceJ2000(timeMs),moon=moonEquatorial(timeMs),sun=sunEquatorial(timeMs);const h=equatorialToHorizontal({ra:moon.ra,dec:moon.dec,timeMs,latitude,longitude});const moonVec=unitVector(moon.ra,moon.dec),sunVec=unitVector(sun.ra,sun.dec);const elongation=Math.acos(clamp(dot(moonVec,sunVec),-1,1));const illumination=(1-Math.cos(elongation))/2;const phase=((moon.longitude-sun.longitude)/(Math.PI*2)%1+1)%1;const phi=latitude*DEG,theta=siderealTime(d,longitude);const zenith=[Math.cos(phi)*Math.cos(theta),Math.cos(phi)*Math.sin(theta),Math.sin(phi)];const bright=normalize(subProjection(sunVec,moonVec));const up=normalize(subProjection(zenith,moonVec));const right=normalize(cross(moonVec,up));return{...h,ra:moon.ra,dec:moon.dec,phase,illumination,lightX:dot(bright,right),lightY:-dot(bright,up)};}
+  function moonEphemeris({timeMs,latitude,longitude}){
+    const date=new Date(timeMs);
+    if(!astro||!Number.isFinite(timeMs)||!Number.isFinite(+date)||!validLatLon(latitude,longitude)){
+      return {altitudeDeg:NaN,azimuthDeg:NaN,ra:NaN,dec:NaN,phase:NaN,illumination:NaN,
+        lightX:NaN,lightY:NaN,upperLimbDeg:NaN,angularRadiusDeg:NaN};
+    }
+    const observer=new astro.Observer(latitude,longitude,0);
+    const time=astro.MakeTime(date);
+    // Topocentric coordinates include lunar parallax. Use geometric directions
+    // for the bright limb, and apply refraction only to apparent altitude.
+    const moon=astro.Equator('Moon',time,observer,true,true);
+    const sun=astro.Equator('Sun',time,observer,true,true);
+    const m=astro.Horizon(time,observer,moon.ra,moon.dec);
+    const s=astro.Horizon(time,observer,sun.ra,sun.dec);
+    const delta=(s.azimuth-m.azimuth)*DEG, hm=m.altitude*DEG, hs=s.altitude*DEG;
+    const right=Math.cos(hs)*Math.sin(delta);
+    const down=Math.sin(hm)*Math.cos(hs)*Math.cos(delta)-Math.cos(hm)*Math.sin(hs);
+    const length=Math.hypot(right,down)||1;
+    // Standard sea-level rise/set: the upper limb meets the apparent horizon.
+    // The semidiameter varies with distance. Do not apply refraction twice.
+    const angularRadiusDeg=RAD*Math.asin(1737.4/(moon.dist*astro.KM_PER_AU));
+    return {
+      altitudeDeg:m.altitude+astro.Refraction('normal',m.altitude),azimuthDeg:m.azimuth,
+      angularRadiusDeg,upperLimbDeg:m.altitude+34/60+angularRadiusDeg,
+      ra:moon.ra*15*DEG,dec:moon.dec*DEG,
+      phase:astro.MoonPhase(time)/360,illumination:astro.Illumination('Moon',time).phase_fraction,
+      lightX:right/length,lightY:down/length
+    };
+  }
+
+  function projectMoon(sky,width,skyBottom){
+    const m=sky?.moon;
+    if(!(m?.upperLimbDeg>0&&m.angularRadiusDeg>0))return null;
+    const radiusPx=8;
+    const p=projectDiscHorizontal({
+      altitudeDeg:Math.max(0.000001,m.altitudeDeg),azimuthDeg:m.azimuthDeg,
+      centerAzimuthDeg:sky.centerAzimuthDeg,width,skyTop:0,skyBottom,radiusPx
+    });
+    if(!p)return null;
+    // Keep the approved 17-pixel disc. Move it through the existing horizon
+    // mask during the physical interval between first and last limb contact.
+    const fraction=clamp(m.upperLimbDeg/(2*m.angularRadiusDeg),0,1);
+    return {x:p.x,y:p.y+(2*radiusPx+1)*(1-fraction),radiusPx};
+  }
+
+  function drawMoon(rect,sky,width,skyBottom){
+    const p=projectMoon(sky,width,skyBottom);
+    if(!p)return;
+    const m=sky.moon,r=p.radiusPx,cx=Math.round(p.x),cy=Math.round(p.y);
+    const {brightAlpha,darkAlpha}=moonVisualProfile(sky.sun.altitudeDeg);
+    // The illuminated fraction fixes the terminator, independently of the
+    // angle of the ecliptic or the observer's hemisphere.
+    const lz=2*m.illumination-1,side=Math.sqrt(Math.max(0,1-lz*lz));
+    const lx=side*m.lightX,ly=side*m.lightY;
+    for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++){
+      const nx=x/(r+.2),ny=y/(r+.2),rr=nx*nx+ny*ny;
+      if(rr>1)continue;
+      const lit=nx*lx+ny*ly+Math.sqrt(1-rr)*lz>0;
+      const alpha=lit?brightAlpha:darkAlpha;
+      if(alpha>0)rect(cx+x,cy+y,1,1,lit?'rgba(255,241,184,'+alpha+')':'rgba(82,97,123,'+alpha+')');
+    }
+  }
+
+  // The star field is normally sampled every 45 s. Resolve individual
+  // pixel rows faster while the Moon is crossing the horizon.
+  function skyRefreshDelay(sky){
+    return Math.abs(sky?.moon?.upperLimbDeg)<0.85 ? 3000 : 45000;
+  }
+
+  // Keep the local sky alive if the forecast is unreachable. Bracket the
+  // solar day in UTC using longitude, independent of the device time zone.
+  function localEnvironment({latitude,longitude,source},timezone,timeMs){
+    if(!astro||!validLatLon(latitude,longitude)||!Number.isFinite(timeMs))return null;
+    const observer=new astro.Observer(latitude,longitude,0);
+    const offset=longitude/360*DAY;
+    const midnight=Math.floor((timeMs+offset)/DAY)*DAY-offset;
+    const event=(day,direction)=>astro.SearchRiseSet('Sun',observer,direction,
+      new Date(midnight+day*DAY),1)?.date.getTime()??null;
+    return {location:{latitude,longitude,timezone:timezone||'UTC'},source,current:{},
+      astronomy:{sunsetYesterday:event(-1,-1),sunriseToday:event(0,1),
+        sunsetToday:event(0,-1),sunriseTomorrow:event(1,1)}};
+  }
+
   function computeStarHorizontals({timeMs,latitude,longitude,stars}){if(!Array.isArray(stars))return[];return stars.map(star=>Object.assign({},star,equatorialToHorizontal({ra:star.ra,dec:star.dec,timeMs,latitude,longitude})));}
   function smoothstep(a,b,x){if(a===b)return x>=b?1:0;const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
   function moonVisualProfile(sunAltitudeDeg){if(!Number.isFinite(sunAltitudeDeg))return{brightAlpha:1,darkAlpha:1};if(sunAltitudeDeg>=0)return{brightAlpha:.45,darkAlpha:0};if(sunAltitudeDeg<=-12)return{brightAlpha:1,darkAlpha:1};if(sunAltitudeDeg>-6){const t=smoothstep(0,-6,sunAltitudeDeg);return{brightAlpha:.45+.30*t,darkAlpha:.18*t};}const t=smoothstep(-6,-12,sunAltitudeDeg);return{brightAlpha:.75+.25*t,darkAlpha:.18+.82*t};}
@@ -64,5 +142,5 @@
     });
     return{timeMs,centerAzimuthDeg,sun,moon,stars:starStates};
   }
-  return{JERUSALEM,initialBearingDegrees,equatorialToHorizontal,sunEphemeris,moonEphemeris,computeStarHorizontals,computeSkyState,moonVisualProfile,twilightFactor,atmosphericFactor,moonlightFactor,cloudOpacityAt,starVisibility,starTwinkle,projectHorizontal,projectDiscHorizontal,meteorDelayMs,createMeteorEvent,meteorFrame,meteorVisibility,wrapDeg,normDeg};
+  return{JERUSALEM,initialBearingDegrees,equatorialToHorizontal,sunEphemeris,moonEphemeris,projectMoon,drawMoon,skyRefreshDelay,localEnvironment,computeStarHorizontals,computeSkyState,moonVisualProfile,twilightFactor,atmosphericFactor,moonlightFactor,cloudOpacityAt,starVisibility,starTwinkle,projectHorizontal,projectDiscHorizontal,meteorDelayMs,createMeteorEvent,meteorFrame,meteorVisibility,wrapDeg,normDeg};
 });

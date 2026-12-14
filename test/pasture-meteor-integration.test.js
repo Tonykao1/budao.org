@@ -2,7 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 
-const landscape=fs.readFileSync('tonglu.html','utf8');
+const landscape=fs.readFileSync('tonglu-core.html','utf8');
 const portrait=fs.readFileSync('tonglu-pasture-portrait.html','utf8');
 
 test('landscape owns the rare 20-50 minute meteor session schedule',()=>{
