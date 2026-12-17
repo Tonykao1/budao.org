@@ -185,6 +185,19 @@ test("leo login alias reuses the shared leader credential but keeps Leo identity
   assert.equal(auth.authenticateCredentials("leo", "wrong-password"), null);
 });
 
+test("Joseph uses the existing shared leader credential with an independent non-steward identity", () => {
+  const tony = { id: "leader-tony", username: "tony", passwordHash: passwordHash("shared-leader-password", "tony-shared-salt") };
+  const auth = freshAuth([tony]);
+  const joseph = auth.authenticateCredentials("JOSEPH", "shared-leader-password");
+  assert.equal(joseph.id, "leader-joseph");
+  assert.equal(joseph.username, "joseph");
+  assert.equal(joseph.role, "publisher");
+  assert.equal(auth.isSteward(joseph), false);
+  assert.equal(auth.authenticateCredentials("joseph", "wrong-password"), null);
+  assert.equal(auth.authenticateCredentials("tony", "shared-leader-password").id, "leader-tony");
+  assert.equal(freshAuth([]).authenticateCredentials("joseph", "shared-leader-password"), null);
+});
+
 test("Andre signs in with Moses credentials and inherits exactly Moses identity", () => {
   const moses = { id: "leader-moses", username: "moses", passwordHash: passwordHash("moses-secret", "moses-salt"), slot: "IMS" };
   const tony = { id: "leader-tony", username: "tony", passwordHash: passwordHash("tony-secret", "tony-salt") };
