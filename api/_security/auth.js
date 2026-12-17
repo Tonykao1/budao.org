@@ -16,6 +16,11 @@ const LOGIN_ALIASES = {
     id: "leader-leo",
     username: "leo"
   },
+  "joseph": {
+    sourceUsername: "tony",
+    id: "leader-joseph",
+    username: "joseph"
+  },
   "andre": {
     sourceUsername: "moses"
   }
