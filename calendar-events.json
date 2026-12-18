@@ -292,5 +292,15 @@
     "title": "温榆秘境归来",
     "status": "scheduled",
     "cancelCode": ""
+  },
+  {
+    "date": "2026-12-19",
+    "type": "fellowship",
+    "source": "tent",
+    "slot": "",
+    "routeId": "budao-leader-tony-2026-12-19-c54af978a2bc",
+    "title": "瓦窑山谷",
+    "status": "scheduled",
+    "cancelCode": ""
   }
 ]
