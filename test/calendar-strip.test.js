@@ -174,3 +174,92 @@ test('five approved original artwork icons are mapped to the five step types', (
   assert.ok(events.some(e => e.date === '2026-11-14' && e.type === 'camp'),
     'Jingzhihu half-day camp must remain marked on Nov 14');
 });
+
+
+test('five legend controls highlight marks, restore the timeline and preserve date interaction', async (t) => {
+  const calendar = require('../budao-calendar.js');
+  const handlers = {};
+  const makeNode = (data) => {
+    const classes = new Set();
+    return {
+      dataset: data,
+      attrs: {},
+      classList: { toggle: (name, enabled) => enabled ? classes.add(name) : classes.delete(name), contains: name => classes.has(name) },
+      setAttribute(name, value) { this.attrs[name] = value; },
+      contains(other) { return other === this; },
+      matches() { return true; },
+      closest(selector) {
+        return (selector === '[data-legend-type]' && data.legendType) ||
+          (selector === '[data-route-date]' && data.routeDate) ? this : null;
+      }
+    };
+  };
+  const types = ['budao','pioneer','march','camp','fellowship'];
+  const legend = types.map(legendType => makeNode({legendType}));
+  const marks = ['budao','pioneer','fellowship'].map(routeType =>
+    makeNode({routeType, routeDate:'2099-12-20'}));
+  const status = {textContent:''};
+  let renderedMarkup = '';
+  let refreshedMarkup = '';
+  const scroll = {set outerHTML(value) { refreshedMarkup = value; }};
+  const host = {
+    set innerHTML(value) { renderedMarkup = value; },
+    querySelector(selector) {
+      if (selector === '.budao-calendar-legend-status') return status;
+      if (selector === '.budao-calendar-scroll' && renderedMarkup) return scroll;
+      return null;
+    },
+    querySelectorAll(selector) { return selector === '[data-route-date]' ? marks : legend; },
+    contains(node) { return marks.includes(node) || legend.includes(node); },
+    addEventListener(name, handler) { (handlers[name] ||= []).push(handler); }
+  };
+  const focus = [];
+  t.mock.method(globalThis, 'fetch', async () => ({
+    ok:true, json:async () => [{date:'2026-12-20',type:'fellowship'}]
+  }));
+  const oldWindow = globalThis.window;
+  const oldDocument = globalThis.document;
+  globalThis.window = {BudaoCalendarFocus:(...args)=>focus.push(args)};
+  globalThis.document = {getElementById:()=>({})};
+  t.after(() => {globalThis.window = oldWindow;globalThis.document = oldDocument;});
+  const fire = (name, target, extra={}) => (handlers[name] || []).forEach(fn => fn({target,...extra}));
+  calendar.mount(host, new Date(2026,11,18,12));
+  assert.equal((renderedMarkup.match(/data-legend-type=/g) || []).length,5);
+  assert.match(renderedMarkup,/内部邀请/);
+  assert.ok(marks.every(mark=>!mark.classList.contains('is-legend-muted')));
+  fire('pointerover',legend[1],{pointerType:'mouse'});
+  assert.equal(marks[0].classList.contains('is-legend-muted'),true);
+  fire('pointerout',legend[1],{pointerType:'mouse',relatedTarget:null});
+  assert.ok(marks.every(mark=>!mark.classList.contains('is-legend-muted')));
+  fire('click',legend[4]);
+  assert.equal(legend[4].attrs['aria-pressed'],'true');
+  assert.match(status.textContent,/不开放公开报名/);
+  assert.equal(marks[2].classList.contains('is-legend-muted'),false);
+  await calendar.refreshPublishedSteps(host,new Date(2026,11,18,12));
+  assert.ok(refreshedMarkup.includes('budao-calendar-scroll'));
+  assert.equal(legend[4].attrs['aria-pressed'],'true');
+  fire('click',legend[4]);
+  assert.ok(marks.every(mark=>!mark.classList.contains('is-legend-muted')));
+  fire('click',legend[2]);
+  assert.match(status.textContent,/暂无此类足迹/);
+  fire('keydown',legend[2],{key:'Escape'});
+  assert.ok(marks.every(mark=>!mark.classList.contains('is-legend-muted')));
+  fire('click',marks[2]);
+  assert.deepEqual(focus.at(-1),['2099-12-20','fellowship']);
+  assert.equal(marks[2].attrs['aria-pressed'],'true');
+  fire('pointerleave',marks[2]);
+  assert.equal(marks[2].attrs['aria-pressed'],'true');
+  fire('click',marks[2]);
+  assert.deepEqual(focus.at(-1),[null,null]);
+  assert.equal(marks[2].attrs['aria-pressed'],'false');
+});
+
+test('legend is placed under the strip in existing whitespace and reuses original footprint art', () => {
+  const css = fs.readFileSync(path.join(root,'budao-calendar.css'),'utf8');
+  const js = fs.readFileSync(path.join(root,'budao-calendar.js'),'utf8');
+  assert.match(css,/\.budao-calendar-legend\{\s*position:absolute;\s*top:100%/);
+  assert.match(css,/margin:-28px 0 88px/);
+  assert.match(css,/margin:-12px 0 62px/);
+  assert.match(js,/budao-calendar-legend-print budao-calendar-step-mark--/);
+  assert.match(css,/\.budao-calendar-step-mark\.is-legend-muted\{opacity:\.22\}/);
+});

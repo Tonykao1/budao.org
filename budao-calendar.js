@@ -31,6 +31,100 @@
     fellowship: "同道"
   };
   const allowedStepTypes = ["pioneer", "budao", "march", "camp", "fellowship"];
+  // Activity kind is distinct from the live availability of an individual walk.
+  const legendTypes = [
+    { type: "budao", label: "步道", participation: "查看报名", description: "标准步道，欢迎了解；以活动详情及报名入口为准。" },
+    { type: "pioneer", label: "先锋", participation: "须先确认", description: "线路探索；请先向带领人确认经验与参与要求。" },
+    { type: "march", label: "行军", participation: "按条件参与", description: "具有挑战性的同行；请核对体力及装备要求。" },
+    { type: "camp", label: "营会", participation: "按对象参与", description: "主题营会；请核对招募对象及报名条件。" },
+    { type: "fellowship", label: "同道", participation: "内部邀请", description: "内部或定向聚会，不开放公开报名。" }
+  ];
+  const legendState = new WeakMap();
+
+  function stateForLegend(host) {
+    if (!legendState.has(host)) legendState.set(host, { selected: "", preview: "", pinnedKey: "" });
+    return legendState.get(host);
+  }
+
+  function renderLegend() {
+    return '<div class="budao-calendar-legend" role="group" aria-label="足迹图例与参与方式">' +
+      '<div class="budao-calendar-legend-items">' +
+      legendTypes.map(function (item) {
+        return '<button type="button" class="budao-calendar-legend-item" data-legend-type="' + item.type +
+          '" aria-pressed="false" aria-label="' + item.label + '，' + item.participation +
+          '" aria-describedby="budaoCalendarLegendStatus">' +
+          '<span class="budao-calendar-legend-name"><span aria-hidden="true" class="budao-calendar-legend-print budao-calendar-step-mark--' +
+          item.type + '"></span>' + item.label + '</span><small>' + item.participation + '</small></button>';
+      }).join("") +
+      '</div><p id="budaoCalendarLegendStatus" class="budao-calendar-legend-status" aria-live="polite">' +
+      '点击图例高亮 · 点击日期足迹查看活动</p></div>';
+  }
+
+  function syncLegend(host) {
+    const state = stateForLegend(host);
+    const active = state.preview || state.selected;
+    const marks = Array.from(host.querySelectorAll("[data-route-date]"));
+    const item = legendTypes.find(function (entry) { return entry.type === active; });
+    marks.forEach(function (mark) {
+      // No layout, transform, size, color, or date is changed.
+      mark.classList.toggle("is-legend-muted", Boolean(active && mark.dataset.routeType !== active));
+      mark.setAttribute("aria-pressed", String(mark.dataset.routeDate + "|" + mark.dataset.routeType === state.pinnedKey));
+    });
+    host.querySelectorAll("[data-legend-type]").forEach(function (button) {
+      const type = button.dataset.legendType;
+      button.setAttribute("aria-pressed", String(type === state.selected));
+      button.classList.toggle("is-legend-active", type === active);
+    });
+    const status = host.querySelector(".budao-calendar-legend-status");
+    if (!status) return;
+    const count = marks.filter(function (mark) { return mark.dataset.routeType === active; }).length;
+    const message = item
+      ? item.description + (count ? "" : " 暂无此类足迹。")
+      : "点击图例高亮 · 点击日期足迹查看活动";
+    if (status.textContent !== message) status.textContent = message;
+  }
+
+  function installLegend(host) {
+    const state = stateForLegend(host);
+    function legendButton(target) {
+      return target && target.closest && target.closest("[data-legend-type]");
+    }
+    function setPreview(type) {
+      state.preview = type || "";
+      syncLegend(host);
+    }
+    host.addEventListener("pointerover", function (event) {
+      if (event.pointerType === "touch") return;
+      const button = legendButton(event.target);
+      if (button) setPreview(button.dataset.legendType);
+    });
+    host.addEventListener("pointerout", function (event) {
+      if (event.pointerType === "touch") return;
+      const button = legendButton(event.target);
+      if (button && !button.contains(event.relatedTarget)) setPreview("");
+    });
+    host.addEventListener("focusin", function (event) {
+      const button = legendButton(event.target);
+      if (button && button.matches(":focus-visible")) setPreview(button.dataset.legendType);
+    });
+    host.addEventListener("focusout", function (event) {
+      if (legendButton(event.target)) setPreview("");
+    });
+    host.addEventListener("click", function (event) {
+      const button = legendButton(event.target);
+      if (!button) return;
+      const type = button.dataset.legendType;
+      state.selected = state.selected === type ? "" : type;
+      state.preview = "";
+      syncLegend(host);
+    });
+    host.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape") return;
+      state.selected = "";
+      setPreview("");
+    });
+  }
+
   const baseStepSchedule = {
     "2026-09-04": ["fellowship"],
     "2026-09-05": ["budao", "pioneer"],
@@ -237,7 +331,7 @@
 
     const marks = steps.map(function (type) {
       const cancelled = cancelledSteps.indexOf(type) >= 0;
-      return "<button type=\"button\" class=\"budao-calendar-step-mark budao-calendar-step-mark--" + escapeHtml(type) + (cancelled ? " is-cancelled" : "") + "\" data-route-date=\"" + escapeHtml(day.dateKey) + "\" data-route-type=\"" + escapeHtml(type) + "\" aria-label=\"查看" + escapeHtml(day.dateKey + " " + (stepTypeLabels[type] || type)) + "路线\"></button>";
+      return "<button type=\"button\" class=\"budao-calendar-step-mark budao-calendar-step-mark--" + escapeHtml(type) + (cancelled ? " is-cancelled" : "") + "\" data-route-date=\"" + escapeHtml(day.dateKey) + "\" data-route-type=\"" + escapeHtml(type) + "\" aria-pressed=\"false\" aria-label=\"查看" + escapeHtml(day.dateKey + " " + (stepTypeLabels[type] || type)) + "路线\"></button>";
     }).join("");
 
     return "<div class=\"budao-calendar-step-stack\" data-count=\"" + steps.length + "\" aria-label=\"" + escapeHtml(label) + "\">" + marks + "</div>";
@@ -309,13 +403,18 @@
       (missingPreviousGap ? "padding-left:20px;" : "") +
       (missingNextGap ? "padding-right:20px;" : "");
 
-    host.innerHTML = "<div class=\"budao-calendar-scroll\">" +
+    const scrollMarkup = "<div class=\"budao-calendar-scroll\">" +
       "<span class=\"budao-calendar-spacer\" aria-hidden=\"true\"></span>" +
       "<div class=\"budao-calendar-strip\" style=\"grid-template-columns:" + columns + ";" + balanceStyle + "\">" +
         visibleMonths.map(function (entry) { return renderMonth(entry.month); }).join("") +
       "</div>" +
       "<span class=\"budao-calendar-spacer\" aria-hidden=\"true\"></span>" +
     "</div>";
+    // Preserve the legend and its keyboard focus when the live calendar refreshes.
+    const previousScroll = host.querySelector(".budao-calendar-scroll");
+    if (previousScroll) previousScroll.outerHTML = scrollMarkup;
+    else host.innerHTML = scrollMarkup + renderLegend();
+    syncLegend(host);
     centerToday(host);
     return model;
   }
@@ -325,6 +424,7 @@
   function installRouteFocus(host) {
     if (!host || !document.getElementById("routeGrid")) return;
     let currentKey = "";
+    const state = stateForLegend(host);
 
     function clear() {
       if (!currentKey) return;
@@ -332,29 +432,55 @@
       if (typeof window.BudaoCalendarFocus === "function") window.BudaoCalendarFocus(null, null);
     }
 
-    function show(mark) {
+    function show(mark, explicit) {
       if (!mark) return clear();
       const date = mark.dataset.routeDate;
       const type = mark.dataset.routeType;
-      // The first release is a historical hover preview only.
-      if (!date || date >= dateKey(new Date())) return clear();
+      // Original desktop hover remains historical-only. A deliberate click
+      // or tap may also open a future activity, without changing the timeline.
+      if (!date || (!explicit && date >= dateKey(new Date()))) return clear();
       const key = date + "|" + type;
       if (currentKey === key) return;
       currentKey = key;
       if (typeof window.BudaoCalendarFocus === "function") window.BudaoCalendarFocus(date, type);
     }
 
+    function updatePressed() {
+      host.querySelectorAll("[data-route-date]").forEach(function (mark) {
+        const key = mark.dataset.routeDate + "|" + mark.dataset.routeType;
+        mark.setAttribute("aria-pressed", String(key === state.pinnedKey));
+      });
+    }
+
+    function unpin() {
+      state.pinnedKey = "";
+      updatePressed();
+      clear();
+    }
+
     host.addEventListener("pointerover", function (event) {
-      if (event.pointerType === "touch") return;
+      if (state.pinnedKey || event.pointerType === "touch") return;
       const mark = event.target.closest("[data-route-date]");
-      if (mark && host.contains(mark)) show(mark);
+      if (mark && host.contains(mark)) show(mark, false);
     });
     host.addEventListener("pointerout", function (event) {
-      if (event.pointerType === "touch") return;
+      if (state.pinnedKey || event.pointerType === "touch") return;
       const mark = event.target.closest("[data-route-date]");
       if (mark && !mark.contains(event.relatedTarget)) clear();
     });
-    host.addEventListener("pointerleave", clear);
+    host.addEventListener("pointerleave", function () { if (!state.pinnedKey) clear(); });
+    host.addEventListener("click", function (event) {
+      const mark = event.target.closest("[data-route-date]");
+      if (!mark || !host.contains(mark)) return;
+      const key = mark.dataset.routeDate + "|" + mark.dataset.routeType;
+      if (state.pinnedKey === key) return unpin();
+      state.pinnedKey = key;
+      updatePressed();
+      show(mark, true);
+    });
+    host.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") unpin();
+    });
   }
 
   function loadJson(url) {
@@ -422,6 +548,7 @@
     const model = renderCalendar(host, mountedAt, baseStepSchedule, {});
     refreshPublishedSteps(host, mountedAt);
     installRouteFocus(host);
+    installLegend(host);
     return model;
   }
 

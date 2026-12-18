@@ -315,3 +315,102 @@
 .budao-calendar-step-mark--fellowship{
     background-image:url("/assets/calendar-steps/fellowship-purple.png");
 }
+
+
+/* Five-color guide lives entirely in the existing space BELOW the scroll strip.
+   Do not change the calendar's day grid, strip, border, margins or footprint art. */
+.budao-calendar{position:relative}
+.budao-calendar-legend{
+    position:absolute;
+    top:100%;
+    left:0;
+    right:0;
+    padding-top:6px;
+    text-align:center;
+    color:#514d48;
+}
+.budao-calendar-legend-items{
+    display:grid;
+    grid-template-columns:repeat(5,minmax(0,1fr));
+    max-width:620px;
+    margin:0 auto;
+}
+.budao-calendar-legend-item{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:1px;
+    min-width:0;
+    border:0;
+    background:none;
+    color:inherit;
+    font:inherit;
+    padding:3px 2px;
+    min-height:38px;
+    cursor:pointer;
+    appearance:none;
+    -webkit-appearance:none;
+}
+.budao-calendar-legend-name{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:4px;
+    font-size:14px;
+    font-weight:500;
+    line-height:18px;
+    white-space:nowrap;
+}
+.budao-calendar-legend-print{
+    display:inline-block;
+    flex:0 0 16px;
+    width:16px;
+    height:18px;
+}
+.budao-calendar-legend-item small{
+    font-size:12px;
+    color:#746f69;
+    font-weight:400;
+    line-height:14px;
+    white-space:nowrap;
+}
+.budao-calendar-legend-item.is-legend-active .budao-calendar-legend-name{
+    color:#2f2c28;
+    text-decoration:underline;
+    text-underline-offset:4px;
+    text-decoration-thickness:1px;
+}
+.budao-calendar-legend-item:focus-visible{
+    outline:1px solid #845e38;
+    outline-offset:-1px;
+    border-radius:3px;
+}
+.budao-calendar-legend-status{
+    margin:8px 0 0;
+    min-height:18px;
+    font-size:13px;
+    line-height:18px;
+    color:#57534e;
+}
+.budao-calendar .budao-calendar-step-mark.is-legend-muted{opacity:.22}
+@media(max-width:760px){
+    /* Use the existing 62px gap first. Wrapped guidance can grow safely. */
+    .budao-calendar{display:flow-root}
+    .budao-calendar-legend{
+        position:static;
+        box-sizing:border-box;
+        min-height:62px;
+        margin-bottom:-62px;
+        padding:2px 0 4px;
+    }
+    .budao-calendar-legend-item{min-height:34px;padding:2px 0}
+    .budao-calendar-legend-name{font-size:12px;gap:2px;line-height:16px}
+    .budao-calendar-legend-print{width:14px;height:16px;flex-basis:14px}
+    .budao-calendar-legend-item small{font-size:10px;line-height:12px}
+    .budao-calendar-legend-status{font-size:12px;line-height:16px;min-height:16px;margin-top:6px}
+}
+/* A deliberately opened date remains identifiable until clicked again. */
+.budao-calendar-step-mark[aria-pressed="true"]{
+    filter:drop-shadow(0 0 2px rgba(47,44,40,.55));
+}
