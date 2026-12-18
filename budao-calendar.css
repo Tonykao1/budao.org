@@ -357,7 +357,7 @@
     align-items:center;
     justify-content:center;
     gap:4px;
-    font-size:13px;
+    font-size:14px;
     font-weight:500;
     line-height:18px;
     white-space:nowrap;
@@ -369,7 +369,7 @@
     height:18px;
 }
 .budao-calendar-legend-item small{
-    font-size:11px;
+    font-size:12px;
     color:#746f69;
     font-weight:400;
     line-height:14px;
@@ -387,20 +387,28 @@
     border-radius:3px;
 }
 .budao-calendar-legend-status{
-    margin:2px 0 0;
-    min-height:15px;
-    font-size:11px;
-    line-height:15px;
-    color:#746f69;
+    margin:8px 0 0;
+    min-height:18px;
+    font-size:13px;
+    line-height:18px;
+    color:#57534e;
 }
 .budao-calendar .budao-calendar-step-mark.is-legend-muted{opacity:.22}
 @media(max-width:760px){
-    .budao-calendar-legend{padding-top:2px}
+    /* Use the existing 62px gap first. Wrapped guidance can grow safely. */
+    .budao-calendar{display:flow-root}
+    .budao-calendar-legend{
+        position:static;
+        box-sizing:border-box;
+        min-height:62px;
+        margin-bottom:-62px;
+        padding:2px 0 4px;
+    }
     .budao-calendar-legend-item{min-height:34px;padding:2px 0}
     .budao-calendar-legend-name{font-size:12px;gap:2px;line-height:16px}
     .budao-calendar-legend-print{width:14px;height:16px;flex-basis:14px}
     .budao-calendar-legend-item small{font-size:10px;line-height:12px}
-    .budao-calendar-legend-status{font-size:10px;line-height:13px;margin-top:0}
+    .budao-calendar-legend-status{font-size:12px;line-height:16px;min-height:16px;margin-top:6px}
 }
 /* A deliberately opened date remains identifiable until clicked again. */
 .budao-calendar-step-mark[aria-pressed="true"]{
