@@ -9,7 +9,7 @@
 
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="invitation-engine.css?v=20260824-mode-b-share">
-<link rel="stylesheet" href="budao-calendar.css?v=20261110-five-approved-footprints">
+<link rel="stylesheet" href="budao-calendar.css?v=20261218-footprint-legend">
 
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
@@ -695,7 +695,7 @@ aria-hidden="true">
     </div>
 </div>
 
-<script src="budao-calendar.js?v=20261028-past-hover-only"></script>
+<script src="budao-calendar.js?v=20261218-footprint-legend"></script>
 
 <script>
 
@@ -884,6 +884,7 @@ window.BudaoCalendarFocus = async function(date,type){
             String(route.calendarType || "budao").toLowerCase() === type);
         const selected = exactType.length ? exactType : sameDay;
         if(selected.length) renderActiveRoutes(selected);
+        else if(normalSlotRoutes.length) renderActiveRoutes(normalSlotRoutes);
     } catch(error) {
         // Preserve current presentation on a temporary data failure.
     }
@@ -1739,3 +1740,4 @@ function updateAll(){
 
 </body>
 </html>
+
