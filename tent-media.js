@@ -10,7 +10,7 @@ function element(tag,text) {
 async function request(body,query="") {
   const response = await fetch(api+query,body ? {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(45000)} : {cache:"no-store",signal:AbortSignal.timeout(15000)});
   const data = await response.json();
-  if (!response.ok) throw Object.assign(Error(({unauthorized:"请先登录帐篷。",revision_conflict:"相册已有更新，请核对后重试。",duplicate_photo:"相册中已有这张照片。",media_unconfigured:"媒体数据库尚未配置。",invalid_image:"图片处理失败，请重新导出照片后再试。",photo_quota:"每本相册最多 24 张。"}[data.reason]) || data.reason || "请求失败"),{reason:data.reason,status:response.status});
+  if (!response.ok) throw Object.assign(Error(({unauthorized:"请先登录帐篷。",revision_conflict:"相册已有更新，请核对后重试。",duplicate_photo:"相册中已有相同照片，请核对后移除重复项。",media_unconfigured:"媒体数据库尚未配置。",invalid_image:"图片处理失败，请重新导出照片后再试。",photo_quota:"每本相册最多 24 张。"}[data.reason]) || data.reason || "请求失败"),{reason:data.reason,status:response.status});
   return data;
 }
 function publicAlbumUrl(albumId) {
@@ -32,7 +32,7 @@ async function change(body,form,album) {
   statusText.textContent = "正在保存…";
   try {
     const saved = await request(body);
-    if (body.action === "publish" && saved.state === "published" && saved.id === body.album) {
+    if (["publish","append_approved"].includes(body.action) && saved.state === "published" && saved.id === (body.target || body.album)) {
       try {
         await checkPublished(album);
         window.location.assign(publicAlbumUrl(saved.id));
@@ -80,7 +80,7 @@ async function load() {
         const label=element("label",""), check=document.createElement("input");
         check.type="checkbox";check.required=true;
         label.append(check,element("span","确认已取得照片公开展示授权，涉及未成年人时已获监护人同意"));
-        const button=element("button","导入为私有草稿");
+        const button=element("button",batch.title.endsWith("【增补】")?"导入为增补草稿":"导入为私有草稿");
         button.disabled=batch.received!==batch.expected;
         form.append(label,button);
         form.onsubmit=event=>{
@@ -93,15 +93,20 @@ async function load() {
     }catch(error){relay.append(element("p","中转暂存区暂不可用，原有媒体管理不受影响。"));}
   }
   for (const album of albums) {
+    const supplement = album.title.endsWith("【增补】");
+    if (supplement && album.state==="withdrawn" && !album.photos.length) continue;
+    const targets = supplement ? albums.filter(a=>a.state==="published" &&
+      a.title+"【增补】"===album.title && a.location===album.location && a.date===album.date) : [];
     const box = element("section","");
     root.append(box);
     box.append(element("h2",album.title),element("p",[album.date,album.location,labels[album.state]].join(" · ")));
+    if (supplement) box.append(element("p","仅审核本批新增照片。合并前，原相册照常展示。"));
     let batchPending = false;
     function button(parent,text,action,extra={}) {
       const btn = element("button",text);
       btn.onclick = () => {
         if (busy || pendingAlbum || batchPending) { statusText.textContent = "请先完成或退出本次照片上传"; return; }
-        if (["withdraw","remove","publish"].includes(action) && !confirm("确认"+text+"？")) return;
+        if (["withdraw","remove","publish","return_supplement"].includes(action) && !confirm("确认"+text+"？")) return;
         change({album:album.id,revision:album.revision,action,...extra},undefined,album);
       };
       parent.append(btn);
@@ -229,8 +234,33 @@ async function load() {
         finally { busy = false; verifyButton.disabled = false; }
       };
       box.append(link,verifyButton);
+      if (album.mine || steward) {
+        const title=album.title+"【增补】";
+        const add=element("button","增补照片");
+        add.onclick=()=>{
+          if (busy || pendingAlbum || batchPending) return;
+          if (!confirm("为「"+album.title+"」建立增补草稿？")) return;
+          change({action:"create",title,location:album.location,date:album.date});
+        };
+        box.append(add);
+      }
     }
-    if (steward && album.state==="approved") button(box,"发布到营火之地","publish");
+    if (steward && album.state==="approved") {
+      if (supplement) button(box,"退回增补草稿","return_supplement");
+      if (!supplement) button(box,"发布到营火之地","publish");
+      else if (targets.length!==1) box.append(element("p","找不到唯一匹配的已发布原册，请核对名称、地点与日期。"));
+      else {
+        const target=targets[0];
+        const merge=element("button","合并到原相册并发布");
+        merge.onclick=()=>{
+          if (busy || pendingAlbum || batchPending) return;
+          if (!confirm("将已审核的 "+album.photos.length+" 张照片追加到「"+target.title+"」并立即公开？")) return;
+          change({action:"append_approved",album:album.id,revision:album.revision,target:target.id,
+            targetRevision:target.revision},undefined,{...target,photos:[...target.photos,...album.photos]});
+        };
+        box.append(merge);
+      }
+    }
     if (steward && ["approved","submitted","published"].includes(album.state)) button(box,"撤回相册","withdraw");
   }
 }

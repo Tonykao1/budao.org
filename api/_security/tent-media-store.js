@@ -24,7 +24,7 @@ async function mutateInTransaction(db,actor,b,image) {
   if (!uuid.test(id)) fail(400,"invalid_album");
     if (action === "create") {
       await q("SELECT pg_advisory_xact_lock(2601128)");
-      const [counts] = await q("SELECT count(*) AS total,count(*) FILTER (WHERE owner_id=$1) AS mine FROM tent_media_albums",[actor.id]);
+      const [counts] = await q("SELECT count(*) AS total,count(*) FILTER (WHERE owner_id=$1) AS mine FROM tent_media_albums t WHERE NOT (state='withdrawn' AND title LIKE '%【增补】' AND EXISTS (SELECT 1 FROM tent_media_audit h WHERE h.album_id=t.id AND h.action LIKE 'merged_into:%'))",[actor.id]);
       if (+counts.total >= 200 || +counts.mine >= 32) fail(429,"album_quota");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date) || !Number.isFinite(Date.parse(b.date)) || new Date(b.date).toISOString().slice(0,10)!==b.date) fail(400,"invalid_date");
       await q("INSERT INTO tent_media_albums(id,owner_id,title,location,activity_date) VALUES($1,$2,$3,$4,$5)",[id,actor.id,value(b.title,120),value(b.location,100),b.date]);
@@ -69,7 +69,42 @@ async function mutateInTransaction(db,actor,b,image) {
       }
       await q("UPDATE tent_media_assets SET approved=true WHERE album_id=$1 AND NOT approved",[id]);
       state = "approved";
+    } else if (action === "return_supplement") {
+      if (!steward || state !== "approved" || !album.title.endsWith("【增补】")) fail(403,"review_forbidden");
+      await q("UPDATE tent_media_assets SET approved=false WHERE album_id=$1",[id]);
+      state = "draft";
+    } else if (action === "append_approved") {
+      if (!steward || state !== "approved" || !album.title.endsWith("【增补】") ||
+          !assets.length || !assets.every(a=>a.approved && a.consent_confirmed)) fail(403,"publish_forbidden");
+      if (!uuid.test(b.target) || b.target === id) fail(400,"invalid_album");
+      // Lock the published destination after the private source. Neither can change
+      // during the move, and stale reviews cannot append to a changed album.
+      const matches = await q(`SELECT id,revision FROM tent_media_albums
+        WHERE state='published' AND title || '【增补】'=$1 AND location=$2
+        AND activity_date=(SELECT activity_date FROM tent_media_albums WHERE id=$3) ORDER BY id FOR UPDATE`,
+        [album.title,album.location,id]);
+      const target = matches.length===1 && matches[0].id===b.target && matches[0];
+      if (!target || target.revision !== b.targetRevision) fail(409,"revision_conflict");
+      const [existing] = await q("SELECT count(*) AS n,coalesce(max(position),-1) AS last FROM tent_media_assets WHERE album_id=$1",[target.id]);
+      if (+existing.n + assets.length > 24) fail(429,"photo_quota");
+      const [duplicate] = await q(`SELECT 1 FROM tent_media_assets a JOIN tent_media_assets b ON a.sha256=b.sha256
+        WHERE a.album_id=$1 AND b.album_id=$2 LIMIT 1`,[id,target.id]);
+      if (duplicate) fail(409,"duplicate_photo");
+      const [ready] = await q("SELECT count(*) AS n FROM tent_media_objects o JOIN tent_media_assets a ON a.id=o.asset_id WHERE a.album_id=$1",[id]);
+      if (+ready.n !== assets.length) fail(409,"missing_display");
+      for (const [index,asset] of assets.entries()) {
+        await q("UPDATE tent_media_assets SET album_id=$1,position=$2 WHERE album_id=$3 AND id=$4",
+          [target.id,+existing.last+1+index,id,asset.id]);
+      }
+      const [updated] = await q("UPDATE tent_media_albums SET revision=revision+1,updated_at=now() WHERE id=$1 RETURNING id,revision,state",[target.id]);
+      await q("UPDATE tent_media_albums SET state='withdrawn',revision=revision+1,updated_at=now() WHERE id=$1",[id]);
+      await q(`INSERT INTO tent_media_audit(id,album_id,actor_id,action,revision)
+        VALUES($1,$2,$3,$4,$5),($6,$7,$3,$8,$9)`,
+        [randomUUID(),id,actor.id,"merged_into:"+target.id,album.revision+1,
+          randomUUID(),target.id,"appended_from:"+id,updated.revision]);
+      return updated;
     } else if (action === "publish") {
+      if (album.title.endsWith("【增补】")) fail(403,"supplement_requires_merge");
       if (!steward || state !== "approved" || !assets.length || !assets.every(a=>a.approved && a.consent_confirmed)) fail(403,"publish_forbidden");
       const [ready] = await q("SELECT count(*) AS n FROM tent_media_objects o JOIN tent_media_assets a ON a.id=o.asset_id WHERE a.album_id=$1",[id]);
       if (+ready.n !== assets.length) fail(409,"missing_display");

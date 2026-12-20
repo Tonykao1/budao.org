@@ -99,6 +99,37 @@ test("MI-02/04/05/06: five ordered synthetic photographs, lost acknowledgement, 
   assert.ok(feed.photos.every(p=>p.frameMode==="uncropped"));
   assert.equal(feed.owner_id,undefined);
   assert.ok(feed.photos.every(p=>p.sha256===undefined&&p.approved===true));
+  const extra=await checked(steward,{action:"create",title:"Synthetic five photo fixture【增补】",location:"Fixture only",date:"2026-01-02"});
+  const bytes=await sharp({create:{width:160,height:100,channels:3,background:"#c53e22"}}).jpeg().toBuffer();
+  async function step(action,params={}) {
+    const result=await checked(steward,{action,album:extra.id,revision:extra.revision,...params});
+    extra.revision=result.revision;
+  }
+  await step("upload",{consent:true,caption:"New photo",data:bytes.toString("base64"),sha256:createHash("sha256").update(bytes).digest("hex")});
+  const next=(await checked(steward)).albums.find(a=>a.id===extra.id).photos[0];
+  await step("submit");
+  const merge=()=>({action:"append_approved",album:extra.id,revision:extra.revision,target:id,targetRevision:revision});
+  assert.equal((await call(steward,merge())).code,403);
+  await step("approve_all");
+  assert.equal((await call(steward,{...merge(),action:"publish"})).code,403);
+  assert.equal((await call(owner,merge())).code,404);
+  assert.equal((await call(steward,{...merge(),targetRevision:revision-1})).code,409);
+  assert.equal((await call("",null,"?photo="+next.id)).code,404);
+  assert.deepEqual((await checked("",null,"?feed=published")).albums,[feed]);
+  await step("return_supplement");
+  assert.equal((await call(steward,merge())).code,403);
+  await step("submit");
+  await step("approve_all");
+  const request=merge();
+  revision=(await checked(steward,request)).revision;
+  assert.equal((await call(steward,request)).code,409);
+  const after=(await checked("",null,"?feed=published")).albums;
+  assert.equal(after.length,1);
+  assert.equal(after[0].publishedOn,feed.publishedOn);
+  assert.deepEqual(after[0].photos.slice(0,5),feed.photos);
+  assert.equal(after[0].photos[5].caption,"New photo");
+  ids.push(next.id);
+  assert.deepEqual(await verify(visitorFetch,id,ids),{id,verified:6});
   revision=(await act(steward,"withdraw")).revision;
   assert.deepEqual((await checked("",null,"?feed=published")).albums,[]);
   await assert.rejects(verify(visitorFetch,id,ids));
