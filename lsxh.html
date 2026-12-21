@@ -369,11 +369,19 @@ footer .footer-sister-links{
 
 </style>
 <style>
-/* 小柒私厨：订餐号码初始隐藏，点击后展开；手机端号码可以直接拨打。 */
-.xiaoqi-order {
+.haircut-address {
+    padding-top: 14px;
+    color: #514a41;
+    font-size: 14px;
+    font-style: normal;
+    line-height: 1.85;
+}
+
+/* 卡片底部的联系方式和地址，点击展开。 */
+.spark-contact {
     margin-top: auto;
 }
-.xiaoqi-order > summary {
+.spark-contact > summary {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -384,10 +392,10 @@ footer .footer-sister-links{
     letter-spacing: 2px;
     transition: letter-spacing .3s ease;
 }
-.xiaoqi-order > summary::-webkit-details-marker { display: none; }
-.xiaoqi-order > summary::marker { content: ""; }
-.xiaoqi-order > summary:hover { letter-spacing: 4px; }
-.xiaoqi-order > summary:focus-visible {
+.spark-contact > summary::-webkit-details-marker { display: none; }
+.spark-contact > summary::marker { content: ""; }
+.spark-contact > summary:hover { letter-spacing: 4px; }
+.spark-contact > summary:focus-visible {
     outline: 2px solid #8f795c;
     outline-offset: 5px;
 }
@@ -405,7 +413,7 @@ footer .footer-sister-links{
     white-space: nowrap;
 }
 @media (prefers-reduced-motion: reduce) {
-    .xiaoqi-order > summary { transition: none; }
+    .spark-contact > summary { transition: none; }
 }
 </style>
 <style>
@@ -805,7 +813,7 @@ footer .footer-sister-links{
                     也是以诚实、耐心与温暖款待身边的人。
                 </p>
 
-                <details class="xiaoqi-order">
+                <details class="xiaoqi-order spark-contact">
                     <summary>订餐请进 <span aria-hidden="true">→</span></summary>
                     <div class="xiaoqi-order-contact">
                         <a href="tel:+8613911278107" aria-label="拨打小柒私厨订餐电话 13911278107">13911278107 <span aria-hidden="true">↗</span></a>
@@ -814,6 +822,42 @@ footer .footer-sister-links{
 
             </div>
 
+        </div>
+
+        <div class="card">
+            <div class="image-wrapper">
+                <img src="images/houshayu-quick-cut.webp"
+                     alt="十分有型快剪店，门头写着剪发10元"
+                     loading="lazy" decoding="async">
+                <div class="card-overlay">
+                    <div class="overlay-text">
+                        谁是我的邻舍呢？<br>
+                        或许，就在这一方小小的镜子里。<br>
+                        有人低头，细细修剪。<br>
+                        有人抬头，静静等候。<br>
+                        彼此素昧平生，却又如此亲近。
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-content">
+                <div class="card-location">北京 · 商超内的邻里关怀</div>
+                <h2>十分有型 便民理发</h2>
+                <p>
+                    在一家熙熙攘攘的商超里，有一间小小的理发店。<br>
+                    十元钱，一把剪刀，一面镜子。<br>
+                    在一梳一剪之间，打理着街坊邻里的青丝与白发，也照料着人们平凡而细碎的日常。<br>
+                    有人赶着上班，有人刚刚买完菜，也有人只是想让自己看起来精神一些。<br>
+                    日子就这样，在头发渐渐长长，又被轻轻剪短的光阴里，添了几分温暖。
+                </p>
+                <details class="spark-contact">
+                    <summary>来这里坐坐 <span aria-hidden="true">→</span></summary>
+                    <address class="haircut-address">
+                        北京市顺义区<br>
+                        裕民大街36号院物美超市三楼
+                    </address>
+                </details>
+            </div>
         </div>
 
         </div>
