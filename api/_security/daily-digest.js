@@ -426,6 +426,8 @@ async function handler(req,res){
     if(result.sent||result.skipped==="already_caught_up"){
       try{await require("./pasture-letter-batch").refreshStatuses(sql);}catch(_){console.error("BUDAO Daily welcome status unavailable");}
       try{await require("./pasture-letter-batch").runBatch(sql);}catch(_){console.error("BUDAO Daily welcome batch unavailable");}
+      try{await require("./pasture-christmas-2026").refreshStatuses(sql);}catch(_){console.error("BUDAO Christmas status unavailable");}
+      try{await require("./pasture-christmas-2026").runBatch(sql);}catch(_){console.error("BUDAO Christmas batch unavailable");}
     }
     return sendJson(res,200,result);
   }catch(error){
