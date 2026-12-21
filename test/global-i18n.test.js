@@ -9,6 +9,9 @@ test('normalizes supported languages; unknown language stays on Chinese', () => 
   assert.equal(core.normalizeLocale('ja'), 'ja');
   assert.equal(core.normalizeLocale('ja-JP'), 'ja');
   assert.equal(core.normalizeLocale('ko'), 'ko');
+  assert.equal(core.normalizeLocale('th'), 'th');
+  assert.equal(core.normalizeLocale('th-TH'), 'th');
+  assert.equal(core.normalizeLocale('th-Latn-TH'), 'th');
   assert.equal(core.normalizeLocale('ko-KR'), 'ko');
   assert.equal(core.normalizeLocale('es'), 'es');
   assert.equal(core.normalizeLocale('es-ES'), 'es');
@@ -16,6 +19,7 @@ test('normalizes supported languages; unknown language stays on Chinese', () => 
   assert.equal(core.normalizeLocale('fr'), null);
   assert.equal(core.requestedLocale('?lang=ja'), 'ja');
   assert.equal(core.requestedLocale('?lang=ko'), 'ko');
+  assert.equal(core.requestedLocale('?lang=th'), 'th');
   assert.equal(core.requestedLocale('?lang=es'), 'es');
   assert.equal(core.requestedLocale(''), 'zh-Hans');
   assert.equal(core.requestedLocale('?lang=en'), 'en');
@@ -224,7 +228,8 @@ test('the six-language five ones preserve four concrete gifts plus praying toget
     'zh-Hant':['一個擁抱','一條線路','一則故事','一段經文','一起禱告'],
     ja:['ひとつの抱擁','ひとつのコース','ひとつの物語','聖書の一箇所','ともに祈る'],
     es:['UN ABRAZO','UNA RUTA','UNA HISTORIA','UN PASAJE BÍBLICO','OREMOS JUNTOS'],
-    ko:['한 번의 포옹','하나의 걷기 코스','하나의 이야기','한 대목의 성경 말씀','함께 기도해요']
+    ko:['한 번의 포옹','하나의 걷기 코스','하나의 이야기','한 대목의 성경 말씀','함께 기도해요'],
+    th:['อ้อมกอดหนึ่งครั้ง','เส้นทางเดินหนึ่งเส้นทาง','เรื่องราวหนึ่งเรื่อง','พระคัมภีร์ตอนหนึ่ง','มาอธิษฐานด้วยกัน']
   };
   assert.equal(leading.source,'· 一个拥抱 · 一条线路 · 一则故事 · 一段经文 ·');
   assert.equal(prayer.source,'一起祷告');
@@ -476,23 +481,25 @@ test('homepage is the only page with three-language controls and six original na
   assert.match(html, /href="\/home\.html\?lang=en"/);
   assert.match(html, /href="\/home\.html\?lang=ja"/);
   assert.match(html, /href="\/home\.html\?lang=ko"/);
+  assert.match(html, /href="\/home\.html\?lang=th"/);
   assert.match(html, /href="\/home\.html\?lang=es"/);
   assert.equal((html.match(/id="homeLanguageSwitch"/g)||[]).length,1);
-  assert.equal((html.match(/target="_top"/g)||[]).length,5);
+  assert.equal((html.match(/target="_top"/g)||[]).length,6);
   assert.match(html, /#homeLanguageSwitch a:focus-visible/);
   assert.match(html, /min-height: 44px/);
 });
 
-test('six-language homepage selector displays five alternatives without altering current language', () => {
-  const locales=['zh-Hans','zh-Hant','en','ja','es','ko'];
-  const labels={'zh-Hans':'简','zh-Hant':'繁',en:'EN',ja:'日',es:'ES',ko:'한'};
+test('seven-language homepage selector displays six alternatives without altering current language', () => {
+  const locales=['zh-Hans','zh-Hant','en','ja','es','ko','th'];
+  const labels={'zh-Hans':'简','zh-Hant':'繁',en:'EN',ja:'日',es:'ES',ko:'한',th:'ไทย'};
   const names={en:'Homepage languages',ja:'ホームページの言語切り替え',
     es:'Idiomas de la página de inicio',ko:'홈페이지 언어 변경',
+    th:'เปลี่ยนภาษาหน้าแรก',
     'zh-Hant':'首頁語言切換','zh-Hans':'首页语言切换'};
   const attrs=[
     {href:'/home.html?lang=zh-Hant'},{href:'/home.html?lang=en'},
     {href:'/home.html?lang=ja'},{href:'/home.html?lang=es'},
-    {href:'/home.html?lang=ko'}
+    {href:'/home.html?lang=ko'},{href:'/home.html?lang=th'}
   ];
   const links=attrs.map(a=>({getAttribute:key=>a[key]??null,
     setAttribute:(key,val)=>{a[key]=val;},textContent:''}));
@@ -513,7 +520,7 @@ test('six-language homepage selector displays five alternatives without altering
     assert.equal(wraps['aria-label'],names[lang]);
   }
   assert.equal(homepage.configureHomeLanguageSwitch(mk('',''),'zh-Hans'),true);
-  assert.deepEqual(links.map(l=>l.textContent),['繁','EN','日','ES','한']);
+  assert.deepEqual(links.map(l=>l.textContent),['繁','EN','日','ES','한','ไทย']);
 });
 
 test('selector refuses non-homepage routes and unexpected markup', () => {
@@ -806,7 +813,7 @@ test('Korean is homepage-only and Tesla six-item primary navigation remains unch
   assert.doesNotMatch(nav[1],/lang=ko/);
   assert.match(html,/href="\/home\.html\?lang=ko"/);
   assert.match(html,/@media \(min-width: 1201px\) and \(max-width: 1400px\)/);
-  assert.equal((html.match(/target="_top"/g)||[]).length,5);
+  assert.equal((html.match(/target="_top"/g)||[]).length,6);
   assert.equal(core.languageLink('/tongxing.html','','','ko'),'/tongxing.html?lang=ko');
   assert.deepEqual(core.carryLocaleOnLinks({querySelectorAll:()=>[]},'ko',['/home.html']),{changed:0});
 });
@@ -887,7 +894,101 @@ test('Spanish is homepage-only; the expanded language control remains outside si
   assert.doesNotMatch(nav[1],/lang=es/);
   assert.match(html, /href="\/home\.html\?lang=es"/);
   assert.match(html, /@media \(min-width: 1201px\) and \(max-width: 1400px\)/);
-  assert.equal((html.match(/target="_top"/g)||[]).length,5);
+  assert.equal((html.match(/target="_top"/g)||[]).length,6);
   assert.equal(core.safePage('/contact.html'),false);
   assert.equal(core.languageLink('/contact.html','','','es'),null);
+});
+
+
+test('Thai translates all 37 homepage source entries and preserves international brand', () => {
+  assert.equal(homepage.entries.length,37);
+  const ko=homepage.entries.find(x=>x.selector==='header > h1').values.ko;
+  const ja=homepage.entries.find(x=>x.selector==='header > h1').values.ja;
+  const es=homepage.entries.find(x=>x.selector==='header > h1').values.es;
+  assert.deepEqual([ko,ja,es],['BUDAO','道行','BUDAO']);
+  for(const item of homepage.entries){
+    assert.ok(typeof item.values.th==='string' && item.values.th.trim(),item.selector);
+  }
+  const get=q=>homepage.entries.find(x=>x.selector===q)?.values.th;
+  assert.equal(get('header > h1'),'BUDAO');
+  assert.equal(get('title'),'BUDAO');
+  assert.equal(get('nav a[href="/test.html"]'),'BUDAO');
+  assert.equal(get('main section:nth-of-type(1) h2'),'เรากำลังทำอะไร?');
+  assert.match(get('main section:nth-of-type(1) p'),/องค์พระผู้เป็นเจ้า/);
+  assert.match(get('main section:nth-of-type(2) p'),/พระเยซูคริสต์ทรงเป็นทางนั้น เป็นความจริง และเป็นชีวิต/);
+  assert.equal(get('footer > p'),'© 2026 BUDAO budao.org');
+  assert.equal(core.requestedLocale('?lang=th-TH'),'th');
+  assert.equal(core.languageLink('/home.html','','','th'),'/home.html?lang=th');
+  assert.equal(core.languageLink('/home.html','?lang=th','','zh-Hans'),'/home.html');
+});
+
+test('Thai five ones are four specific gifts plus shared prayer button', () => {
+  const first=homepage.entries.find(x=>x.selector==='main section:nth-of-type(3) p');
+  const fifth=homepage.entries.find(x=>x.selector==='#prayerBoxTrigger');
+  assert.equal(first.source,'· 一个拥抱 · 一条线路 · 一则故事 · 一段经文 ·');
+  assert.equal(fifth.source,'一起祷告');
+  const items=first.values.th.split('·').map(x=>x.trim()).filter(Boolean);
+  items.push(fifth.values.th);
+  assert.deepEqual(items,['อ้อมกอดหนึ่งครั้ง','เส้นทางเดินหนึ่งเส้นทาง',
+    'เรื่องราวหนึ่งเรื่อง','พระคัมภีร์ตอนหนึ่ง','มาอธิษฐานด้วยกัน']);
+  const fs=require('node:fs'),path=require('node:path');
+  const html=fs.readFileSync(path.join(__dirname,'../home.html'),'utf8');
+  assert.match(html,/· 一个拥抱 · 一条线路 · 一则故事 · 一段经文 · <button id="prayerBoxTrigger"/);
+  assert.match(html,/id="prayerBoxTrigger" class="prayer-box-trigger" type="button"/);
+});
+
+test('Thai prayer access, delegated consent and private reply are distinct and readable', () => {
+  const get=q=>homepage.entries.find(x=>x.selector===q)?.values.th;
+  assert.match(get('.prayer-box-options label:nth-of-type(1) span'),/เฉพาะผู้นำ/);
+  assert.match(get('.prayer-box-options label:nth-of-type(2) span'),/ฉันยินยอม/);
+  assert.match(get('.prayer-box-reply-choice span'),/เป็นการส่วนตัว/);
+  assert.match(get('.prayer-box-privacy'),/ไม่ถูกเผยแพร่ต่อสาธารณะ/);
+  assert.equal(get('.prayer-box-submit'),'ส่งคำขออธิษฐาน');
+  assert.equal(homepage.runtimeCopy('正在送达…','th'),'กำลังส่ง…');
+  assert.equal(homepage.runtimeCopy('提交祷告','th'),'ส่งคำขออธิษฐาน');
+  assert.match(homepage.runtimeCopy('暂时没有送达，请稍后再试。','th'),/โปรดลองอีกครั้ง/);
+  assert.equal(homepage.runtimeCopy('正在送达…','en'),'Sending…');
+});
+
+test('Thai faith declaration retains the same four music spans and original control callbacks', () => {
+  const first=buildMockOriginalCreed();
+  const controls=Object.values(first.controls);
+  const actions=controls.map(x=>x.onClick);
+  assert.equal(homepage.previewThaiCreed(first.doc,'en'),false);
+  assert.equal(homepage.previewThaiCreed(first.doc,'th'),true);
+  assert.equal(first.line.textContent,homepage.proposedThaiCreed);
+  assert.deepEqual(first.line.childNodes.filter(x=>x.nodeType===1),controls);
+  assert.deepEqual(controls.map(x=>x.onClick),actions);
+  assert.deepEqual(controls.map(x=>x.textContent),['ตลอดชีวิตที่เหลือ','เดิน','ซ้าย','ขวา']);
+  assert.equal(first.line.style.whiteSpace,'pre-line');
+  assert.equal(homepage.previewThaiCreed(first.doc,'th'),false);
+  const untouched=buildMockOriginalCreed();
+  assert.equal(homepage.previewThaiCreed(untouched.doc,'zh-Hans'),false);
+  assert.match(untouched.line.textContent,/余生行走/);
+});
+
+test('Thai BUDAO brand annotation only applies with exact existing markup', () => {
+  const item=value=>({textContent:value,attrs:{},setAttribute(k,v){this.attrs[k]=v;}});
+  const hero=item('BUDAO'),nav=item('BUDAO');
+  const doc={querySelector:sel=>sel==='header > h1'?hero:
+    sel==='nav a[href="/test.html"]'?nav:null};
+  assert.equal(homepage.annotateThaiBrand(doc,'ja'),false);
+  assert.equal(homepage.annotateThaiBrand(doc,'th'),true);
+  assert.deepEqual(hero.attrs,{translate:'no'});
+  assert.deepEqual(nav.attrs,{translate:'no'});
+  assert.equal(hero.textContent,'BUDAO');
+  assert.equal(homepage.annotateThaiBrand({querySelector:()=>item('เดินทาง')},'th'),false);
+});
+
+test('Thai remains homepage-only and six original nav links remain unchanged', () => {
+  const fs=require('node:fs'),path=require('node:path');
+  const html=fs.readFileSync(path.join(__dirname,'../home.html'),'utf8');
+  const nav=html.match(/<nav>([\s\S]*?)<\/nav>/);
+  assert.ok(nav);
+  assert.equal((nav[1].match(/<a href=/g)||[]).length,6);
+  assert.doesNotMatch(nav[1],/lang=th/);
+  assert.match(html,/href="\/home\.html\?lang=th"/);
+  assert.equal((html.match(/target="_top"/g)||[]).length,6);
+  assert.equal(core.languageLink('/invitation.html','','','th'),null);
+  assert.deepEqual(core.carryLocaleOnLinks({querySelectorAll:()=>[]},'th',['/home.html']),{changed:0});
 });
