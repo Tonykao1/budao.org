@@ -370,18 +370,18 @@ footer .footer-sister-links{
 </style>
 <style>
 .haircut-address {
-    margin-top: auto;
+    padding-top: 14px;
     color: #514a41;
     font-size: 14px;
     font-style: normal;
     line-height: 1.85;
 }
 
-/* 小柒私厨：订餐号码初始隐藏，点击后展开；手机端号码可以直接拨打。 */
-.xiaoqi-order {
+/* 卡片底部的联系方式和地址，点击展开。 */
+.spark-contact {
     margin-top: auto;
 }
-.xiaoqi-order > summary {
+.spark-contact > summary {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -392,10 +392,10 @@ footer .footer-sister-links{
     letter-spacing: 2px;
     transition: letter-spacing .3s ease;
 }
-.xiaoqi-order > summary::-webkit-details-marker { display: none; }
-.xiaoqi-order > summary::marker { content: ""; }
-.xiaoqi-order > summary:hover { letter-spacing: 4px; }
-.xiaoqi-order > summary:focus-visible {
+.spark-contact > summary::-webkit-details-marker { display: none; }
+.spark-contact > summary::marker { content: ""; }
+.spark-contact > summary:hover { letter-spacing: 4px; }
+.spark-contact > summary:focus-visible {
     outline: 2px solid #8f795c;
     outline-offset: 5px;
 }
@@ -413,7 +413,7 @@ footer .footer-sister-links{
     white-space: nowrap;
 }
 @media (prefers-reduced-motion: reduce) {
-    .xiaoqi-order > summary { transition: none; }
+    .spark-contact > summary { transition: none; }
 }
 </style>
 <style>
@@ -813,7 +813,7 @@ footer .footer-sister-links{
                     也是以诚实、耐心与温暖款待身边的人。
                 </p>
 
-                <details class="xiaoqi-order">
+                <details class="xiaoqi-order spark-contact">
                     <summary>订餐请进 <span aria-hidden="true">→</span></summary>
                     <div class="xiaoqi-order-contact">
                         <a href="tel:+8613911278107" aria-label="拨打小柒私厨订餐电话 13911278107">13911278107 <span aria-hidden="true">↗</span></a>
@@ -831,24 +831,30 @@ footer .footer-sister-links{
                      loading="lazy" decoding="async">
                 <div class="card-overlay">
                     <div class="overlay-text">
-                        主耶稣教我爱邻舍。我想，每天坐在我这把椅子上的，就是我的邻舍。<br><br>
-                        您把头发交给我，我就想好好给您剪。
+                        主耶稣教我爱邻舍。<br>
+                        我常想，我的邻舍是谁呢？<br>
+                        一抬头，就在镜子里。<br>
+                        是坐在我跟前的您。
                     </div>
                 </div>
             </div>
 
             <div class="card-content">
-                <div class="card-location">北京 · 顺义后沙峪</div>
-                <h2>谢姊妹的十元快剪</h2>
+                <div class="card-location">北京 · 商超内的邻里关怀</div>
+                <h2>十分有型 便民理发</h2>
                 <p>
-                    我姓谢，在物美超市三楼给街坊们剪头发，剪一次十块钱。<br>
-                    您想剪短些，还是只修修耳朵边儿，坐下来慢慢跟我说。咱们这儿叫快剪，您不用着急。<br>
-                    剪完了，您照照镜子，哪儿还想再修一修，就告诉我。
+                    我姓谢，在后沙峪给街坊们剪头发，十块钱一位。<br>
+                    您想怎么剪，慢慢跟我说。咱这儿叫快剪，您不用着急。<br>
+                    我最喜欢剪完了，拿小镜子给您照照后头。您往左看看，往右看看，笑了。我也就跟着笑了。
                 </p>
-                <address class="haircut-address">
-                    裕民大街36号院物美超市三楼<br>
-                    认准「十分有型」的招牌，就找到我了。
-                </address>
+                <details class="spark-contact">
+                    <summary>来店里找我 <span aria-hidden="true">→</span></summary>
+                    <address class="haircut-address">
+                        北京市顺义区后沙峪<br>
+                        裕民大街36号院物美超市三楼<br>
+                        看见「十分有型」的招牌，就到啦。
+                    </address>
+                </details>
             </div>
         </div>
 
