@@ -30,7 +30,7 @@
    if(!user)flags=Object.freeze(grass);
    if(user){reason.hidden=true;document.body.classList.add("grassbook-open")}else{
     if(!sessionStorage.getItem('grass.local.notice.'+u.id)){
-     if(!confirm('古卷和录音只保存在这个浏览器，换机或清理数据前请先加密备份。请使用私人设备。\n\n朗读和默录都会使用麦克风并保留实际声音。经文按章从 jsDelivr 读取。继续进入吗？'))return close();
+     if(!confirm('古卷和录音只保存在这个浏览器，换机或清理数据前请先加密备份。请使用私人设备。\n\n朗读和默录都会使用麦克风并保留实际声音。和合本从 jsDelivr 读取。选择 ESV 时，服务器向 Crossway 请求经文位置。继续进入吗？'))return close();
      sessionStorage.setItem('grass.local.notice.'+u.id,'1');
     }
     user=Object.freeze({id:u.id});

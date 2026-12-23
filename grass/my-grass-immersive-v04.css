@@ -629,3 +629,10 @@ dialog.gs-backup-dialog .gs-backup-error{min-height:20px;color:#983627;font:700 
 dialog.gs-backup-dialog .gs-backup-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:7px}
 dialog.gs-backup-dialog button{cursor:pointer;min-height:37px;padding:7px 15px;background:#e5cb94;color:#45301e;border:1px solid #987849;border-radius:3px;font:700 13px "PingFang SC",sans-serif}
 dialog.gs-backup-dialog button[value="confirm"]{background:#547047;color:#fff9ea;border-color:#395237}
+
+#grassWorkspace .gs-verse-reader[lang=en] .gs-verse{font-family:Georgia,"Times New Roman",serif;font-size:clamp(18px,1.4vw,22px);line-height:1.78;letter-spacing:normal}
+#grassWorkspace .gs-scripture-controls #gsEsvAttribution{flex:0 1 auto;font-size:11px!important;opacity:1!important}
+#grassWorkspace .gs-scripture-controls [hidden]{display:none!important}
+.esv-parts{font:13px system-ui;margin-bottom:10px;color:#514329}
+.esv-parts button,[data-esv-retry]{color:#3c4c2b;border:1px solid #938459;background:#f2e1ba;padding:6px 9px;border-radius:5px;margin:2px}
+.esv-parts button:disabled{background:#475836;color:#fff9e6}

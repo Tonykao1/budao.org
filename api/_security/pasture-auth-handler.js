@@ -21,6 +21,14 @@ module.exports = async function handler(request,response){
     }
     if(request.method==='GET'){
       const url=new URL(request.url||'/api/pasture-auth','https://budao.org');
+      if(url.searchParams.has('esv')){
+        response.setHeader('Cache-Control','private, no-store');
+        const user=await authenticatedResident(request);
+        if(!user?.sheep)return sendJson(response,403,{reason:'resident_required'});
+        const card=await require('./grass-card')(user.id);
+        const [code,body]=await require('./grass-esv').read({resident:user,card,reference:url.searchParams.get('esv'),consume});
+        return sendJson(response,code,body);
+      }
       if(url.searchParams.get('founderReviews')==='1'){
         if(!isSteward(getAuthenticatedPublisher(request)))
           return sendJson(response,403,{ok:false,reason:'forbidden'});
@@ -29,6 +37,13 @@ module.exports = async function handler(request,response){
       }
       const resident=await authenticatedResident(request);
       if(!resident)return sendJson(response,200,{ok:true,user:null,card:null});
+      if(url.searchParams.get('grass')==='1'){
+        try{
+          const card=await require('./grass-card')(resident.id);
+          return sendJson(response,200,{ok:true,user:{...resident,cardActivated:card?.status==='ACTIVATED'},card,
+            grass:require('./grass-release')(resident,card)});
+        }catch{return sendJson(response,503,{ok:false,cardStatusUnavailable:true})}
+      }
       // The existing login must continue working even if the new card ledger
       // is temporarily unavailable; unavailable is NOT the same as unissued.
       try{
@@ -38,7 +53,6 @@ module.exports = async function handler(request,response){
         ]);
         return sendJson(response,200,{ok:true,
           user:{...resident,cardActivated:card?.status==='ACTIVATED'},
-          ...(url.searchParams.get('grass')==='1'?{grass:require('./grass-release')(resident,card)}:{}),
           card,founderClaim});
       }catch(error){
         console.error('pasture-card-read',String(error?.code||error?.message||error));

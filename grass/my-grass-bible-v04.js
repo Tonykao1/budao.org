@@ -32,7 +32,7 @@
   edition:2025,
   license:'Crossway ESV API terms',
   storage:'reference-only',
-  endpoint:'/api/bible-esv',
+  endpoint:'/api/pasture-auth?esv=',
   source:'Crossway ESV API'
  });
  const translations=Object.freeze({cuv:cuvTranslation,esv:esvTranslation});
@@ -183,6 +183,12 @@
   const state=normalizeState(referenceOrState),chapter=await loadChapter(state.book,state.chapter,fetchImpl);
   return extractPassage(state.book,state.chapter,chapter,state.start,state.end,state.whole);
  }
+ // Limit short books to at most half a book on the page.
+ function esvPages(book,ch){
+  const m=bookMeta(book),ref=m.abbr+' '+ch;
+  const ranges={OBA:['1-7','8-14','15-21'],PHM:['1-8','9-16','17-25'],'2JN':['1-4','5-8','9-13'],'3JN':['1-5','6-10','11-15'],JUD:['1-8','9-16','17-25'],HAG:ch===2?['1-12','13-23']:null}[m.osis];
+  return ranges?ranges.map(v=>ref+':'+v):[ref];
+ }
  async function loadEsvPassage(referenceOrState,fetchImpl){
   const state=normalizeState(referenceOrState),reference=normalizeReference(state),canonicalRequest=toEnglishReference(state);
   const cacheKey=canonicalRequest;
@@ -194,10 +200,10 @@
   if(passageCache.has(cacheKey))return passageCache.get(cacheKey);
   const pending=(async()=>{
    const fetcher=fetchImpl||(typeof fetch==='function'?fetch:null);if(!fetcher)throw Error('当前环境无法载入 ESV 经文。');
-   const response=await fetcher(esvTranslation.endpoint+'?reference='+encodeURIComponent(canonicalRequest),{cache:'no-store',headers:{Accept:'application/json'}});
+   const response=await fetcher(esvTranslation.endpoint+encodeURIComponent(canonicalRequest),{cache:'no-store',headers:{Accept:'application/json'}});
    let data={};try{data=await response.json()}catch(e){}
    if(!response.ok){
-    if(response.status===503&&data.reason==='esv_not_configured')throw Error('ESV API 尚未配置。请先在 Vercel 设置 ESV_API_KEY。');
+    if(response.status===403)throw Error('ESV 暂未开放。你的古卷和录音仍保留在本机。');
     if(response.status===429)throw Error('ESV 经文请求暂时较多，请稍后再试。');
     throw Error('ESV 经文暂时无法载入。');
    }
@@ -205,8 +211,7 @@
    return {reference,canonical:String(data.canonical||canonicalRequest),translation:esvTranslation.name,source:esvTranslation.id,storage:esvTranslation.storage,verseIds:verseIdsForState(state),text,copyright:String(data.copyright||'ESV')};
   })();
   passageCache.set(cacheKey,pending);
-  try{const result=await pending;passageCache.set(cacheKey,Promise.resolve(result));return result}
-  catch(error){passageCache.delete(cacheKey);throw error}
+  try{return await pending}finally{passageCache.delete(cacheKey)}
  }
  function resolveTranslationId(value){
   const s=String(value||'').trim();
@@ -225,6 +230,10 @@
   if(!picker){
    picker=doc.createElement('select');picker.id='gsTranslationPicker';picker.className='gs-translation-picker';picker.setAttribute('aria-label','圣经译本');
    picker.innerHTML='<option value="'+cuvTranslation.id+'">和合本（神版）</option>';
+   const mode=doc.defaultView?.PastureResidentGate?.feature?.('esv');
+   if(mode==='open'||mode==='paused'||resolveTranslationId(hiddenInput.value)==='esv'){
+    const option=doc.createElement('option');option.value='esv';option.disabled=mode!=='open';option.textContent=option.disabled?'ESV · 暂停':'ESV · English';picker.appendChild(option);
+   }
    hiddenInput.parentNode.insertBefore(picker,hiddenInput.nextSibling);
    picker.addEventListener('change',onChange);
   }
@@ -233,10 +242,11 @@
  function ensureEsvAttribution(workspace,picker,translationId){
   let attribution=workspace.querySelector('#gsEsvAttribution');
   if(!attribution){
-   picker.insertAdjacentHTML('afterend',"<a id='gsEsvAttribution' href='https://www.esv.org/' target='_blank' rel='noopener noreferrer' style='display:block;margin-top:5px;font-size:11px;line-height:1.45;color:inherit;opacity:.72'>ESV® Bible © Crossway · Used by permission · esv.org</a>");
+   picker.insertAdjacentHTML('afterend',"<a id='gsEsvAttribution' href='https://www.esv.org/' target='_blank' rel='noopener noreferrer' style='display:block;margin-top:5px;font-size:11px;line-height:1.45;color:inherit;opacity:.72'>(ESV) © Crossway · ESV.org</a><a id='gsEsvRights' href='/grass/esv-copyright.html' target='_blank' rel='noopener' style='font-size:11px;color:inherit'>版权说明</a>");
    attribution=workspace.querySelector('#gsEsvAttribution');
   }
   if(attribution)attribution.hidden=translationId!==esvTranslation.id;
+  const rights=workspace.querySelector('#gsEsvRights');if(rights)rights.hidden=translationId!==esvTranslation.id;
   return attribution;
  }
  function installMyGrassIntegration(doc,options){
@@ -271,8 +281,10 @@
     const reference=String(ref.value||'').trim();if(!parse(reference))return;
     workspace.dataset.scriptureReference=reference;
 
-    if(translationId===esvTranslation.id&&text.value.trim()&&text.dataset.scriptureSource!=='esv'){
-     text.value='';dispatchInput(text,doc);
+    if(translationId===esvTranslation.id){
+     // The verse reader is the sole owner of licensed text. Never insert it into a draft field.
+     requestToken++;lastKey='';if(text.value){text.value='';dispatchInput(text,doc)}
+     return;
     }
     const key=translationId+'|'+reference;
     if(key===lastKey&&text.value.trim())return;
@@ -292,18 +304,7 @@
     return;
    }
 
-   if(reflection&&workspace.dataset.scriptureTranslation===esvTranslation.id&&workspace.dataset.scriptureReference){
-    const reference=workspace.dataset.scriptureReference,key='reflection|esv|'+reference;
-    if(key===lastKey&&reflection.dataset.scriptureSource==='esv')return;
-    const token=++requestToken;lastKey=key;
-    try{
-     const passage=await translationLoader(reference,esvTranslation.id);
-     if(stopped||token!==requestToken)return;
-     reflection.textContent=passage.text;reflection.dataset.scriptureSource='esv';
-    }catch(error){
-     if(stopped||token!==requestToken)return;reflection.textContent=String(error&&error.message||'ESV 经文暂时无法载入。');
-    }
-   }
+   // Reflection displays the saved passage reference only.
   }
   const clickHandler=e=>{if(e.target&&e.target.closest&&e.target.closest('button[data-nav="apply"]')){lastKey='';schedule(0)}};
   const inputHandler=e=>{if(e.target&&e.target.matches&&e.target.matches('[data-field="reference"]')){lastKey='';schedule(180)}};
@@ -323,5 +324,5 @@
  }
  function clearCache(){chapterCache.clear();esvPassageCache.clear();esvCustomCaches=new WeakMap()}
 
- return Object.freeze({translation,translations,groups,resolve,groupOf,bookMeta,clampChapter,format,parse,verseId,toEnglishReference,chapterUrl,loadChapter,extractPassage,loadPassage,loadEsvPassage,loadTranslationPassage,installMyGrassIntegration,autoInstall,clearCache});
+ return Object.freeze({esvPages,translation,translations,groups,resolve,groupOf,bookMeta,clampChapter,format,parse,verseId,toEnglishReference,chapterUrl,loadChapter,extractPassage,loadPassage,loadEsvPassage,loadTranslationPassage,installMyGrassIntegration,autoInstall,clearCache});
 });
