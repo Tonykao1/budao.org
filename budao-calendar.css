@@ -132,6 +132,8 @@
 
 .budao-calendar-number{
     display:grid;
+    /* The 38px halo must not widen the track beyond the date column. */
+    grid-template-columns:minmax(0,1fr);
     place-items:center;
     height:48px;
     color:#2e2b27;
@@ -442,6 +444,7 @@
     background:none;
     border:none;
     padding:0;
+    text-align:center;
     font:11px/26px sans-serif;
     white-space:nowrap;
     color:#796f62;
