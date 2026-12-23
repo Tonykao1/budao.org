@@ -349,6 +349,7 @@
           "<span>" + escapeHtml(day.weekday) + "</span>" +
         "</div>" +
         "<div class=\"budao-calendar-number\"><span>" + day.day + "</span></div>" +
+        '<div data-local-day="' + day.dateKey + '"></div>' +
         renderStepMarks(day) +
       "</div>";
     }).join("");
@@ -414,6 +415,7 @@
     const previousScroll = host.querySelector(".budao-calendar-scroll");
     if (previousScroll) previousScroll.outerHTML = scrollMarkup;
     else host.innerHTML = scrollMarkup + renderLegend();
+    if (host.dispatchEvent) host.dispatchEvent(new Event("calendar-render"));
     syncLegend(host);
     centerToday(host);
     return model;

@@ -33,6 +33,11 @@ module.exports = async function handler(request, response) {
 
   try {
     const scope = requestScope(request);
+    if (scope === "calendar-region") {
+      const code = (request.headers || {})["x-vercel-ip-country"];
+      response.setHeader("Cache-Control", "private, no-store");
+      return sendJson(response, 200, { country: typeof code === "string" && /^[A-Z]{2}$/.test(code) ? code : null });
+    }
     // Independent public GitHub reads run concurrently, without changing
     // private authorization paths or the result's supervision filtering.
     const publicSupervision = scope !== "mine" && scope !== "mine-all" && scope !== "altar"
