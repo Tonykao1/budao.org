@@ -53,13 +53,13 @@ module.exports = async function handler(request, response) {
     }
 
     if (scope === "mine" || scope === "mine-all") {
-      const publisher = getAuthenticatedPublisher(request);
+      const publisher = await getAuthenticatedPublisher(request);
       if (!publisher) return sendJson(response, 401, { ok: false, reason: "unauthorized" });
       return sendJson(response, 200, privateRoutesForLeader(routes, publisher, scope === "mine-all"));
     }
 
     if (scope === "altar") {
-      const publisher = getAuthenticatedPublisher(request);
+      const publisher = await getAuthenticatedPublisher(request);
       if (!publisher) return sendProtectedJson(response, 401, { ok: false, reason: "unauthorized" });
       if (!isSteward(publisher)) return sendProtectedJson(response, 403, { ok: false, reason: "forbidden" });
       return handleAltarRead(response, routes);
@@ -83,7 +83,7 @@ async function handleLeaderStatusAction(request, response) {
   if (parsed.error) return sendProtectedJson(response, parsed.status, { ok: false, reason: parsed.error });
   if (!requireSameOrigin(request)) return sendProtectedJson(response, 403, { ok: false, reason: "forbidden" });
 
-  const publisher = getAuthenticatedPublisher(request);
+  const publisher = await getAuthenticatedPublisher(request);
   if (!publisher) return sendProtectedJson(response, 401, { ok: false, reason: "unauthorized" });
   const environmentError = routeWriteBlockReason(branch);
   if (environmentError) return sendProtectedJson(response, 403, { ok: false, reason: environmentError });
@@ -175,7 +175,7 @@ async function handleAltarAction(request, response) {
   if (parsed.error) return sendProtectedJson(response, parsed.status, { ok: false, reason: parsed.error });
   if (!requireSameOrigin(request)) return sendProtectedJson(response, 403, { ok: false, reason: "forbidden" });
 
-  const publisher = getAuthenticatedPublisher(request);
+  const publisher = await getAuthenticatedPublisher(request);
   if (!publisher) return sendProtectedJson(response, 401, { ok: false, reason: "unauthorized" });
   if (!isSteward(publisher)) return sendProtectedJson(response, 403, { ok: false, reason: "forbidden" });
   const environmentError = routeWriteBlockReason(branch);

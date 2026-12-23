@@ -11,7 +11,7 @@ function createPrayerListHandler(dependencies = {}) {
   const listPrayers = dependencies.listPrayers || ((user, status) => listPrayerRequests(getDb(), user, status));
   const auditViews = dependencies.auditViews || ((user, ids) => recordPrayerAudit(getDb(), user, ids, "VIEW"));
   return async function prayerListHandler(request, response) {
-    const user = getAuthorizedPrayerLeader(request);
+    const user = await getAuthorizedPrayerLeader(request);
     if (!user) return sendJson(response, 401, { ok: false, reason: "authentication_required" });
     if (request.method !== "GET") return sendJson(response, 405, { ok: false, reason: "method_not_allowed" });
     const status = String(request.query && request.query.status || "NEW").toUpperCase();

@@ -31,7 +31,7 @@ module.exports = async function handler(request,response){
         return sendJson(response,code,body);
       }
       if(url.searchParams.get('founderReviews')==='1'){
-        if(!isSteward(getAuthenticatedPublisher(request)))
+        if(!isSteward(await getAuthenticatedPublisher(request)))
           return sendJson(response,403,{ok:false,reason:'forbidden'});
         await cardStore.ensureCardSchema();
         return sendJson(response,200,{ok:true,claims:await cardStore.listFounderClaims()});
@@ -148,7 +148,7 @@ async function requestFounderCardReview(request,response){
  return sendJson(response,202,{ok:true,founderClaim:claim});
 }
 async function approveFounderCardReview(request,response,body){
- const operator=getAuthenticatedPublisher(request);
+ const operator=await getAuthenticatedPublisher(request);
  if(!isSteward(operator))return sendJson(response,403,{ok:false,reason:'forbidden'});
  const claimId=String(body.claimId||'');
  const reference=String(body.evidenceReference||'').trim();

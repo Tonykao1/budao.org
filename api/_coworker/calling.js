@@ -186,8 +186,8 @@ function mapped(row) {
   return {id:row.id,country:row.country,province:row.province,city:row.city,
     name:row.display_name,createdAt:row.created_at,...(row.status?{status:row.status}:{})};
 }
-function admin(req) {
-  const user = getAuthenticatedPublisher(req);
+async function admin(req) {
+  const user = await getAuthenticatedPublisher(req);
   return user && isSteward(user) ? user : null;
 }
 module.exports = async function callingHandler(req,res) {
@@ -203,7 +203,7 @@ module.exports = async function callingHandler(req,res) {
         return sendJson(res,200,{ok:true,captcha:issueCaptcha()});
       }
       if (view === "admin") {
-        if (!admin(req)) return sendJson(res,401,{ok:false,reason:"unauthorized"});
+        if (!await admin(req)) return sendJson(res,401,{ok:false,reason:"unauthorized"});
         const rows = await sql`SELECT * FROM coworker_calling_responses ORDER BY created_at DESC LIMIT 250`;
         return sendJson(res,200,{ok:true,items:rows.map(mapped)});
       }
@@ -231,7 +231,7 @@ module.exports = async function callingHandler(req,res) {
       if (!rows.length) return sendJson(res,409,{ok:false,reason:"captcha_used"});
       return sendJson(res,201,{ok:true,item:mapped(rows[0])});
     }
-    const operator = admin(req);
+    const operator = await admin(req);
     if (!operator) return sendJson(res,401,{ok:false,reason:"unauthorized"});
     if (!/^[a-f0-9-]{36}$/i.test(String(body.id||""))) return sendJson(res,400,{ok:false,reason:"invalid_id"});
     if (body.action === "edit") {

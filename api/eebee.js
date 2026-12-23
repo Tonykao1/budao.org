@@ -43,7 +43,7 @@ async function handleGet(request, response) {
   }
 
   if (view === "admin") {
-    const publisher = requireFulfiller(request);
+    const publisher = await requireFulfiller(request);
     return sendJson(response, 200, { ok: true, admin: { id: publisher.id }, data: adminView(data) });
   }
 
@@ -78,7 +78,7 @@ async function handlePost(request, response) {
   } else if (action === "apply") {
     result = applyForOffering(request, data, parsed.body);
   } else {
-    const publisher = requireFulfiller(request);
+    const publisher = await requireFulfiller(request);
     result = adminAction(publisher, data, parsed.body);
   }
 
@@ -406,8 +406,8 @@ function contentsUrl() {
   return "https://api.github.com/repos/" + owner + "/" + repo + "/contents/" + dataPath + "?ref=" + branch;
 }
 
-function requireFulfiller(request) {
-  const publisher = getAuthenticatedPublisher(request);
+async function requireFulfiller(request) {
+  const publisher = await getAuthenticatedPublisher(request);
   if (!publisher) throw knownError("unauthorized", 401);
   const allowed = process.env.STEWARDSHIP_OPERATOR_USER_ID;
   if (!allowed || publisher.id !== allowed) throw knownError("forbidden", 403);

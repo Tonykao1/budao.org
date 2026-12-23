@@ -1,0 +1,67 @@
+const test=require('node:test'),assert=require('node:assert/strict'),crypto=require('node:crypto'),fs=require('node:fs');
+const auth=require('../api/_security/auth');
+const {makeStore}=require('../api/_security/tent-accounts');
+test('managed account: isolated bootstraps, dual approval, rotation, logout and old cookie invalidation',async t=>{
+ const {PGlite}=await import('@electric-sql/pglite');
+ const db=new PGlite();t.after(()=>db.close());
+ const q=async(s,p=[])=>(await db.query(s,p)).rows;
+ const migration=fs.readFileSync('db/migrations/20261223_tent_accounts.sql','utf8');
+ await db.exec(migration);await db.exec(migration);
+ const store=makeStore(q);
+ const current='old test value only',next='a new long test phrase 123!';
+ const salt=crypto.randomBytes(20);
+ const passwordHash=['scrypt',salt.toString('base64url'),crypto.scryptSync(current,salt,32).toString('base64url')].join('$');
+ process.env.BUDAO_ADMIN_USERS_JSON=JSON.stringify([{id:'actor1',username:'tony',email:'owner@example.invalid',passwordHash}]);
+ delete process.env.BUDAO_LEADER_USERS_JSON;
+ process.env.BUDAO_SESSION_SECRET='isolated-test-only-'.repeat(4);
+ const a=auth.resolveAccount('TONY'),leo=auth.resolveAccount('leo');
+ assert.deepEqual(auth.dependencies('tony'),['leo','joseph']);
+ const verify=(account,pw)=>store.verify(account,pw,auth.verifyHash,{headers:{'user-agent':'Chrome'}});
+ const u=await verify(a,current),other=await verify(a,current),peer=await verify(leo,current);
+ const control=(actor,b)=>store.control(actor,a,b,auth.verifyHash,true);
+ assert.equal((await control(u,{action:'overview'})).devices.length,2);
+ assert.equal(await store.active(a.actor),true);
+ await control(u,{action:'others'});
+ assert.equal(await store.active(u),true);assert.equal(await store.active(other),false);
+ assert.equal(await store.active(a.actor),false);
+ const change={action:'change',current,next};
+ await assert.rejects(control(u,{...change,next:'tiny'}),/password_policy/);
+ await assert.rejects(control(u,{...change,current:'invalid'}),/wrong_current/);
+ await assert.rejects(control(u,change),/approval_needed/);
+ await control(u,{action:'request',current});
+ const {approval}=await control(u,{action:'overview'});
+ assert.ok(approval.id&&!approval.ready);
+ await q("update tent_account_approvals set approved_at=now() where id=$1",[approval.id]);
+ const another=await verify(a,current);
+ await assert.rejects(control(another,change),/approval_needed/);
+ await control(u,change);
+ assert.equal(await store.active(u),false);assert.equal(await store.active(another),false);
+ assert.equal(await store.active(peer),true);assert.equal(await verify(leo,next),null);
+ assert.equal(await verify(a,current),null);
+ const fresh=await verify(auth.resolveAccount('owner@example.invalid'),next);
+ assert.equal(fresh.username,'tony');
+ assert.equal((await control(fresh,{action:'overview'})).gate,false);
+ assert.ok(await store.active(fresh));await store.logout(fresh);
+ assert.equal(await store.active(fresh),false);
+ const [stored]=await q("select password_hash from tent_account_security where username='tony'");
+ assert.ok(!stored.password_hash.includes(next));
+});
+test('security form refuses cross-origin, unexpected fields and other identities',async()=>{
+ const handle=require('../api/_security/tent-account-handler');
+ const req={method:'POST',headers:{host:'example.invalid',origin:'https://example.invalid','content-type':'application/json'}};
+ const send=async(body,headers=req.headers)=>{
+  const res={setHeader(){},status(n){this.code=n;return this},json(){}};
+  await handle({...req,body,headers},res);return res.code;
+ };
+ const old={...auth};
+ try{
+  auth.managed=()=>true;
+  auth.getAuthenticatedPublisher=async()=>null;
+  assert.equal(await send({action:'overview'}),401);
+  assert.equal(await send({action:'overview'},{...req.headers,origin:'https://else.invalid'}),403);
+  auth.getAuthenticatedPublisher=async()=>({username:'leo',role:'publisher'});
+  assert.equal(await send({action:'change'}),403);
+  auth.getAuthenticatedPublisher=async()=>({username:'tony',role:'publisher'});
+  assert.equal(await send({action:'change',username:'leo'}),400);
+ }finally{Object.assign(auth,old)}
+});

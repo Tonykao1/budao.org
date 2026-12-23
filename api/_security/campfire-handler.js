@@ -26,8 +26,8 @@ const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 const COOKIE = "budao_campfire_guest";
 const STATES = new Set(["APPROVED","HIDDEN","DELETED","REJECTED"]);
 const guestWritesEnabled = () => process.env.CAMPFIRE_GUEST_WRITES_ENABLED === "true";
-const adminFor = req => {
-  const u = getAuthenticatedPublisher(req);
+const adminFor = async req => {
+  const u = await getAuthenticatedPublisher(req);
   return isSteward(u) ? u : null;
 };
 const validPhoto = p => typeof p === "string" && photos.has(p);
@@ -92,7 +92,7 @@ async function albumMemories(req,res,albumId) {
   return sendJson(res,200,{ok:true,albumId,album:albums.get(albumId),memories:valid});
 }
 async function moderationQueue(req,res) {
-  if (!adminFor(req)) return error(res,403,"forbidden");
+  if (!await adminFor(req)) return error(res,403,"forbidden");
   const pending = await query(
     "SELECT id,photo_id AS \"photoId\",parent_id AS \"parentId\",display_name AS name,"+
     "body,status,created_at AS \"createdAt\" FROM campfire_comments "+
@@ -128,7 +128,7 @@ async function react(req,res,data) {
 async function addComment(req,res,data) {
   const photoId=data.photoId;
   if (!validPhoto(photoId)) return error(res,404,"photo_unavailable");
-  const admin=adminFor(req);
+  const admin=await adminFor(req);
   if (!admin && !guestWritesEnabled()) return error(res,403,"guest_comments_not_enabled");
   if (!admin && data.consent!==true) return error(res,400,"consent_required");
   if (!admin && data.company_website) return error(res,400,"invalid_request");
@@ -160,7 +160,7 @@ async function addComment(req,res,data) {
   return sendJson(res,201,{ok:true,id:inserted[0].id,status});
 }
 async function moderate(req,res,data) {
-  const admin=adminFor(req);
+  const admin=await adminFor(req);
   if (!admin) return error(res,403,"forbidden");
   if (!UUID.test(data.commentId||"")||!STATES.has(data.status)) return error(res,400,"invalid_moderation");
   const found=await query("SELECT id,status FROM campfire_comments WHERE id=$1::uuid",[data.commentId]);
@@ -238,7 +238,7 @@ async function handler(req,res) {
     const data=parsed.body;
     switch(data.action) {
       case "react":
-        if (!guestWritesEnabled()&&!adminFor(req)) return error(res,403,"guest_reactions_not_enabled");
+        if (!guestWritesEnabled()&&!await adminFor(req)) return error(res,403,"guest_reactions_not_enabled");
         return await react(req,res,data);
       case "comment":return await addComment(req,res,data);
       case "moderate":return await moderate(req,res,data);

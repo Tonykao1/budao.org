@@ -246,7 +246,7 @@ async function listReports(query) {
     body:row.body,reason:row.reason,createdAt:row.createdAt}));
 }
 async function moderateReport(req,res,data,ctx) {
-  if(!ctx.adminFor(req))return error(res,403,"forbidden");
+  if(!await ctx.adminFor(req))return error(res,403,"forbidden");
   if(!isUuid(data.reportId)||!["DISMISS","CLOSE"].includes(data.decision))
     return error(res,400,"invalid_moderation");
   const reports=await ctx.query(

@@ -15,7 +15,7 @@ function handler(getPool=database) {
     res.setHeader("X-Content-Type-Options","nosniff");
     let client;
     try {
-      const actor = getAuthenticatedPublisher(req);
+      const actor = await getAuthenticatedPublisher(req);
       if (req.method === "GET") {
         const privateId = query.get("preview");
         if (query.has("preview") && !actor) fail(401,"unauthorized");

@@ -26,7 +26,7 @@ const LOGIN_ALIASES = {
   }
 };
 
-function getAuthenticatedPublisher(request) {
+function readSignedPublisher(request) {
   const secret = process.env.BUDAO_SESSION_SECRET;
   if (!secret || secret.length < 32) return null;
 
@@ -56,28 +56,64 @@ function getAuthenticatedPublisher(request) {
     return null;
   }
 
-  return { id: claims.sub, username, role: claims.role, slot, legacySlotIdentity };
+  const actor = { id: claims.sub, username, role: claims.role, slot, legacySlotIdentity };
+  if (claims.principal==='andre') Object.defineProperty(actor,'principal',{value:'andre'});
+  if (claims.sid) Object.defineProperty(actor, 'sid', {value:claims.sid});
+  return actor;
+}
+
+async function getAuthenticatedPublisher(request) {
+  const actor = readSignedPublisher(request);
+  if (!actor || !managed()) return actor;
+  try {
+    const account = resolveAccount(actor.principal||actor.username) || (actor.username==='hd' && resolveAccount('hd@budao.org'));
+    if (!account || account.actor.username!==actor.username ||
+      account.actor.id!==actor.id || account.actor.slot!==actor.slot) return null;
+    return await accounts().active(actor) ? actor : null;
+  } catch { return null; }
+}
+
+function managed() {
+  return process.env.VERCEL_ENV === "production" && process.env.NODE_ENV !== "test";
+}
+
+function accounts() {
+  const {makeStore} = require("./tent-accounts");
+  const q = require("@neondatabase/serverless").neon(require("../../db/client").getDatabaseUrl());
+  return makeStore(q);
 }
 
 function isSteward(publisher) {
   return Boolean(publisher && normalizeUsername(publisher.username) === "tony" && publisher.role === "publisher");
 }
 
-function authenticateCredentials(identifier, password) {
+function resolveAccount(identifier) {
   const users = configuredUsers();
   const normalizedIdentifier = String(identifier || "").trim().toLowerCase();
   const directUser = users.find((candidate) =>
     candidate.username === normalizedIdentifier ||
     (candidate.email && candidate.email.toLowerCase() === normalizedIdentifier)
   );
-  const alias = directUser ? null : LOGIN_ALIASES[normalizedIdentifier];
+  const alias = !directUser && Object.hasOwn(LOGIN_ALIASES,normalizedIdentifier) ? LOGIN_ALIASES[normalizedIdentifier] : null;
   const user = directUser || (alias ? users.find((candidate) =>
     (alias.sourceEmail && candidate.email && candidate.email.toLowerCase() === alias.sourceEmail) ||
     (alias.sourceUsername && candidate.username === alias.sourceUsername)
   ) : null);
-  if (!user || typeof password !== "string" || password.length > 256) return null;
+  if (!user) return null;
+  const actor = {
+    id: alias && alias.id ? alias.id : user.id,
+    username: alias && alias.username ? alias.username : user.username,
+    role: "publisher",
+    slot: alias && alias.slot ? alias.slot : user.slot || "IMS"
+  };
+  // Preserve legacy publishing attribution while keeping the login record distinct.
+  if (alias && normalizedIdentifier === 'andre') actor.principal='andre';
+  return { actor, initial: user.passwordHash, source: user.username };
+}
 
-  const pieces = user.passwordHash.split("$");
+function matches(password, hash) {
+  if (typeof password !== "string" || password.length > 256 || !validPasswordHash(hash)) return false;
+  const pieces = hash.split("$");
   if (pieces.length !== 3 || pieces[0] !== "scrypt") return null;
 
   let actual;
@@ -90,12 +126,42 @@ function authenticateCredentials(identifier, password) {
   }
 
   if (expected.length !== actual.length || !crypto.timingSafeEqual(actual, expected)) return null;
-  return {
-    id: alias && alias.id ? alias.id : user.id,
-    username: alias && alias.username ? alias.username : user.username,
-    role: "publisher",
-    slot: alias && alias.slot ? alias.slot : user.slot || "IMS"
-  };
+  return true;
+}
+
+// Synchronous compatibility for local tools only. Production uses the account record.
+function authenticateCredentials(identifier, password) {
+  if (managed()) return null;
+  const account = resolveAccount(identifier);
+  if(!account||!matches(password,account.initial))return null;
+  const {principal,...actor}=account.actor;
+  return actor;
+}
+
+async function verifyHash(password, hash) {
+  if (typeof password!=="string" || password.length>256 || typeof hash!=="string") return false;
+  if (!hash.startsWith("scrypt2$")) return matches(password,hash);
+  const [,salt,expected]=hash.split("$");
+  const actual=await require("node:util").promisify(crypto.scrypt)(password,Buffer.from(salt,"base64url"),32,
+    {N:131072,r:8,p:1,maxmem:192*1024*1024});
+  return safeEqual(actual.toString("base64url"),expected);
+}
+
+async function verifyAccount(identifier, password, request) {
+  if (!managed()) return authenticateCredentials(identifier,password);
+  const account = resolveAccount(identifier);
+  if (!account) return null;
+  return accounts().verify(account,password,verifyHash,request);
+}
+
+function dependencies(username) {
+  const account=resolveAccount(username);
+  if (!account) return [];
+  return Object.keys(LOGIN_ALIASES).filter(key => {
+    const other=resolveAccount(key);
+    return other && other.source===account.source && other.actor.username!==username &&
+      other.actor.username!==other.source;
+  });
 }
 
 function authConfigurationStatus() {
@@ -174,6 +240,8 @@ function createSessionCookie(user, secure = true) {
     iss: "budao.org",
     aud: "budao-admin",
     sub: user.id,
+    ...(user.principal ? {principal:user.principal} : {}),
+    ...(user.sid ? {sid:user.sid} : {}),
     username: normalizeUsername(user.username || user.id),
     role: "publisher",
     slot: normalizeLegacySlot(user.slot) || "IMS",
@@ -216,6 +284,7 @@ function safeEqual(left, right) {
 }
 
 module.exports = {
+  managed, accounts, resolveAccount, dependencies, verifyAccount, verifyHash,
   authConfigurationStatus,
   authenticateCredentials,
   clearSessionCookie,

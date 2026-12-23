@@ -15,7 +15,7 @@ module.exports = async function handler(request, response) {
   if (parsed.error) return sendJson(response, parsed.status, { ok: false, reason: parsed.error });
   if (!requireSameOrigin(request)) return sendJson(response, 403, { ok: false, reason: "forbidden" });
 
-  const publisher = getAuthenticatedPublisher(request);
+  const publisher = await getAuthenticatedPublisher(request);
   if (!publisher) return sendJson(response, 401, { ok: false, reason: "unauthorized" });
   const environmentError = routeWriteBlockReason(branch);
   if (environmentError) return sendJson(response, 403, { ok: false, reason: environmentError });

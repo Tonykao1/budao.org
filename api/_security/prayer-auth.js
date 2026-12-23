@@ -1,7 +1,7 @@
 const { getAuthenticatedPublisher, isSteward } = require("./auth");
 
-function getAuthorizedPrayerLeader(request, configuredIds = process.env.BUDAO_PRAYER_LEADER_IDS) {
-  const publisher = getAuthenticatedPublisher(request);
+async function getAuthorizedPrayerLeader(request, configuredIds = process.env.BUDAO_PRAYER_LEADER_IDS) {
+  const publisher = await getAuthenticatedPublisher(request);
   if (!publisher) return null;
   // The existing signed site steward can always receive prayer requests.
   // Other publishers require an explicit server-side ID allowlist.
