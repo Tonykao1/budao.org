@@ -70,3 +70,21 @@ test('English requests deduplicate in flight then release the response',async()=
  await B.loadEsvPassage('约 1',request);
  assert.equal(calls,2);
 });
+test('modern and historic ledgers are read separately, revoked cards cannot fall back',async()=>{
+ const cardFor=require('../api/_security/grass-card');
+ for(const modern of [true,false]){
+  const queries=[];
+  const q=async(strings,...values)=>{
+   queries.push(strings.join('?'));
+   if(queries.length===1)return [{modern,legacy:true}];
+   assert.deepEqual(values,['fixture']);
+   return modern?[]:[{status:'ACTIVATED'}];
+  };
+  const result=await cardFor('fixture',q);
+  assert.equal(queries.length,2);
+  assert.ok(queries.every(x=>x.startsWith('SELECT')));
+  if(modern){assert.match(queries[1],/activated_by_user_id=.*revoked_at IS NULL/s);assert.equal(result,null)}
+  else assert.equal(result.status,'ACTIVATED');
+ }
+ await assert.rejects(()=>cardFor('fixture',async()=>[]),/unavailable/);
+});
