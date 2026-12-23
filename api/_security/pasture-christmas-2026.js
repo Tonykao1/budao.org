@@ -94,4 +94,4 @@ function makeHandler(deps={}){
   }catch(_){return reply(503,{ok:false})}
  };
 }
-module.exports={handler:makeHandler(),makeHandler,runBatch,refreshStatuses,unsubscribe,render,hash,processOne,ELIGIBLE,CLAIM,CHECK,BUDGET,FINISH,UNSUB,BIND,ASSET,END};
+module.exports={bound,handler:makeHandler(),makeHandler,runBatch,refreshStatuses,unsubscribe,render,hash,processOne,ELIGIBLE,CLAIM,CHECK,BUDGET,FINISH,UNSUB,BIND,ASSET,END};

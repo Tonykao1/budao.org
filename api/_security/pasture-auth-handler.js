@@ -7,6 +7,7 @@ const {getAuthenticatedPublisher,isSteward} = require('./auth');
 
 module.exports = async function handler(request,response){
   const requestUrl=new URL(request.url||'/api/pasture-auth','https://budao.org');
+  if(requestUrl.searchParams.has('mailbox'))return require('./pasture-mailbox')(request,response,requestUrl);
   if(requestUrl.searchParams.get('christmas2026')==='1')return require('./pasture-christmas-2026').handler(request,response);
   if(requestUrl.searchParams.get('releaseHealth')==='1')return require('./pasture-release-health')(request,response);
   if(requestUrl.searchParams.get('letterUnsubscribe')==='1')return require('./pasture-letter-unsubscribe')(request,response);
