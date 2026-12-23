@@ -39,6 +39,13 @@
     ES: {106:"三王节", 501:"劳动节", 1012:"国庆节", 1206:"宪法日"}
   };
   const mondays = { JP:{12:"成人日", 73:"海之日", 93:"敬老日", 102:"体育日"}, US:{13:"马丁·路德·金纪念日", 23:"华盛顿诞辰", 91:"劳动节"} };
+  // The Chinese walk page shares the traditional UTC+8 term dates across regions.
+  function solarTerm(y,m,d) {
+    if (!tables[y]) return "";
+    const index = (m-1)*2;
+    for (let j=index; j<index+2; j++) if (tables[y].terms[j] === d) return terms[j];
+    return "";
+  }
   function describe(key, region) {
     const [y,m,d] = key.split("-").map(Number);
     const md = m*100+d;
@@ -59,16 +66,16 @@
         short = offset ? dayNames[offset] : name;
         names.push(festivals[lunar]);
         if (i > 0 && starts[i][1] === "正月" && starts[i][0]-time === 86400000) names.push("除夕");
-        const index = (m-1)*2;
-        for (let j=index; j<index+2; j++) if (tables[y].terms[j] === d) names.push(terms[j]);
       }
       const plan = shifts[y];
       if (plan) shift = plan.work.includes(md) ? "班" : plan.off.some(([a,b]) => a<=md && md<=b) ? "休" : "";
     }
+    const term = solarTerm(y,m,d);
+    names.push(term);
     const festival = names.filter(Boolean).join(" · ");
-    const label = festival === "圣诞节" ? "圣诞" : festival || short;
+    const label = term || (festival === "圣诞节" ? "圣诞" : festival || short);
     const detail = [key, lunar, festival, shift === "班" ? "补班" : shift ? "放假" : ""].filter(Boolean).join(" · ");
-    return { label, detail, shift, festival, lunar };
+    return { label, detail, shift, festival, lunar, term };
   }
 
   if (typeof module === "object" && module.exports) {
@@ -96,8 +103,18 @@
     const region = select.value === "AUTO" ? detected : select.value;
     select.options[0].text = "自动 · " + regions[detected];
     detail.textContent = "";
+    let afterToday = false;
+    let nextTerm = "";
     host.querySelectorAll("[data-local-day]").forEach(slot => {
       const info = describe(slot.dataset.localDay,region);
+      if (afterToday && info.term && !nextTerm) {
+        const [,m,d] = slot.dataset.localDay.split("-");
+        nextTerm = info.term + " " + Number(m) + "月" + Number(d) + "日";
+      }
+      if (slot.closest(".is-today")) {
+        afterToday = true;
+        detail.textContent = info.detail;
+      }
       slot.replaceChildren();
       if (!info.label) return;
       const item = document.createElement("button");
@@ -112,9 +129,9 @@
         item.append(badge);
       }
       item.onclick = () => { detail.textContent = info.detail; };
-      if (slot.closest(".is-today")) detail.textContent = info.detail;
       slot.append(item);
     });
+    if (nextTerm) detail.textContent += " · " + nextTerm;
   }
   host.addEventListener("calendar-render",paint);
   select.onchange = () => {
