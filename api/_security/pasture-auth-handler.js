@@ -21,6 +21,14 @@ module.exports = async function handler(request,response){
     }
     if(request.method==='GET'){
       const url=new URL(request.url||'/api/pasture-auth','https://budao.org');
+      if(url.searchParams.has('esv')){
+        response.setHeader('Cache-Control','private, no-store');
+        const user=await authenticatedResident(request);
+        if(!user?.sheep)return sendJson(response,403,{reason:'resident_required'});
+        const card=await cardStore.cardForUser(user.id);
+        const [code,body]=await require('./grass-esv').read({resident:user,card,reference:url.searchParams.get('esv'),consume});
+        return sendJson(response,code,body);
+      }
       if(url.searchParams.get('founderReviews')==='1'){
         if(!isSteward(getAuthenticatedPublisher(request)))
           return sendJson(response,403,{ok:false,reason:'forbidden'});

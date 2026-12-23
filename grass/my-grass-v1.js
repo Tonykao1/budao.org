@@ -368,7 +368,7 @@ function recorderStatusText(){
    }));
    if(segments[0].start!==0||Math.abs(segments.at(-1).end-total)>1||
       segments.some((s,i)=>!Number.isInteger(s.verse)||s.verse<1||!Number.isFinite(s.start)||!Number.isFinite(s.end)||
-       s.start<0||s.end<=s.start||s.end>total||(i>0&&(s.start!==segments[i-1].end||s.verse!==segments[i-1].verse+1))))return null;
+       s.start<0||s.end<=s.start||s.end>total||(i>0&&(s.start!==segments[i-1].end||(s.verse!==segments[i-1].verse+1&&!(value.translation==='English Standard Version (ESV)'&&s.verse>segments[i-1].verse&&value.segments[i].afterVerse===segments[i-1].verse))))))return null;
    return {total,segments:segments.map(s=>({...s,left:s.start/total*100,width:(s.end-s.start)/total*100}))};
   }
 
@@ -1647,6 +1647,8 @@ async function startOrStopRecording(){
    const field=e.target.dataset.field;
    const v=e.target.value;
    if(field==='reference'||field==='translation'||field==='scriptureText'){
+    if(field==='translation'&&v==='English Standard Version (ESV)')draft.scripture.text='';
+    if(field==='scriptureText'&&draft.scripture.translation==='English Standard Version (ESV)'){draft.scripture.text='';return}
     if(field==='scriptureText')draft.scripture.autoLoaded=e.target.dataset.scriptureState==='ready'&&!e.isTrusted&&!!e.target.dataset.scriptureSource;
     draft.scripture[field==='scriptureText'?'text':field]=v;persistDraft();
    }else if(field==='reflection'){draft.reflection=v;persistDraft()}
