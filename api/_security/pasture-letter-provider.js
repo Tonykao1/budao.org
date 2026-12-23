@@ -9,10 +9,11 @@ function config(env){
 }
 function createProvider(env=process.env,transport=fetch){
  return {
-  async deliver({to,subject,text,idempotencyKey}){
+  async deliver({to,subject,text,html,idempotencyKey}){
    const {key,from}=config(env);
-   if(!domain.validEmail(to)||typeof text!=='string'||typeof subject!=='string'||!/^pasture-welcome\/[0-9a-f-]{36}$/.test(idempotencyKey))throw Error('invalid_delivery');
-   const r=await transport('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':idempotencyKey},body:JSON.stringify({from,to:[to],subject,text}),signal:AbortSignal.timeout(3000)});
+   const christmas=/^pasture-christmas-2026\/[0-9a-f-]{36}$/.test(idempotencyKey);
+   if(!domain.validEmail(to)||typeof text!=='string'||typeof subject!=='string'||(!christmas&&!/^pasture-welcome\/[0-9a-f-]{36}$/.test(idempotencyKey))||(christmas?typeof html!=='string':html!==undefined))throw Error('invalid_delivery');
+   const r=await transport('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':idempotencyKey},body:JSON.stringify({from,to:[to],subject,text,...(christmas?{html}:{})}),signal:AbortSignal.timeout(3000)});
    if(!r.ok)throw Error('provider_unconfirmed');
    const data=await r.json();
    if(!validId(data?.id))throw Error('provider_unconfirmed');

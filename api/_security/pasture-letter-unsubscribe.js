@@ -13,7 +13,8 @@ function makeHandler(deps={}){
   if(!requireSameOrigin(req))return reply(403,{ok:false,reason:'forbidden'});
   if(Object.keys(parsed.body).length!==1||!tokenHash(parsed.body.token))return reply(400,{ok:false,reason:'invalid_link'});
   try{
-   const changed=await unsubscribe(db(),parsed.body.token);
+   const q=db();
+   const changed=await unsubscribe(q,parsed.body.token)||await require('./pasture-christmas-2026').unsubscribe(q,parsed.body.token);
    // Do not expose email, user identity, or subscription details.
    return reply(200,{ok:true,changed});
   }catch(_){return reply(503,{ok:false,reason:'unavailable'});}
