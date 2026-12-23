@@ -157,11 +157,14 @@ async function verifyAccount(identifier, password, request) {
 function dependencies(username) {
   const account=resolveAccount(username);
   if (!account) return [];
-  return Object.keys(LOGIN_ALIASES).filter(key => {
+  const copies=configuredUsers().filter(other=>
+    other.username!==username && other.passwordHash===account.initial).map(other=>other.username);
+  const inherited=Object.keys(LOGIN_ALIASES).filter(key => {
     const other=resolveAccount(key);
     return other && other.source===account.source && other.actor.username!==username &&
       other.actor.username!==other.source;
   });
+  return [...new Set([...copies,...inherited])];
 }
 
 function authConfigurationStatus() {

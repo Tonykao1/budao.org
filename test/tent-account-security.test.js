@@ -65,3 +65,43 @@ test('security form refuses cross-origin, unexpected fields and other identities
   assert.equal(await send({action:'change',username:'leo'}),400);
  }finally{Object.assign(auth,old)}
 });
+test('production login and signed cookie use revocation checks on every request',async t=>{
+ const {PGlite}=await import('@electric-sql/pglite');
+ const db=new PGlite();t.after(()=>db.close());
+ await db.exec(fs.readFileSync('db/migrations/20261223_tent_accounts.sql','utf8'));
+ // Test the real handlers against an isolated in-memory database, never the deployed database.
+ const serverless=require('@neondatabase/serverless');
+ const clientPath=require.resolve('@neondatabase/serverless');
+ const original=require.cache[clientPath].exports;
+ require.cache[clientPath].exports={...serverless,neon:()=>async(s,p=[])=>(await db.query(s,p)).rows};
+ t.after(()=>{require.cache[clientPath].exports=original});
+ process.env.DATABASE_URL='postgres://fixture.invalid/unit';
+ process.env.VERCEL_ENV='production';process.env.NODE_ENV='production';
+ const salt=crypto.randomBytes(18),password='local testing only 123';
+ const passwordHash=['scrypt',salt.toString('base64url'),crypto.scryptSync(password,salt,32).toString('base64url')].join('$');
+ process.env.BUDAO_ADMIN_USERS_JSON=JSON.stringify(['tony','leo','joseph'].map(username=>{
+  const unique=crypto.randomBytes(18);
+  const own=['scrypt',unique.toString('base64url'),crypto.scryptSync(username==='tony'?password:'separate fixture',unique,32).toString('base64url')].join('$');
+  return {id:'owner-'+username,username,passwordHash:own};
+ }));
+ delete process.env.BUDAO_LEADER_USERS_JSON;
+ process.env.BUDAO_SESSION_SECRET='mock-private-01'.repeat(4);
+ const login=require('../api/auth/login'),session=require('../api/auth/session');
+ async function call(handler,body,cookie=''){
+  const res={setHeader(k,v){if(k==='Set-Cookie')this.cookie=v.split(';')[0]},status(n){this.code=n;return this},json(value){this.data=value}};
+  await handler({method:body?'POST':'GET',headers:{cookie,host:'example.invalid',origin:'https://example.invalid','content-type':'application/json'},body},res);
+  return res;
+ }
+ const first=await call(login,{email:'tony',password});
+ assert.equal(first.code,200);
+ assert.equal((await call(session,null,first.cookie)).code,200);
+ const info=await call(session,{action:'overview'},first.cookie);
+ assert.equal(info.data.devices[0].current,true);
+ const next='my separate second test phrase';
+ const change=await call(session,{action:'change',current:password,next},first.cookie);
+ assert.equal(change.code,200);
+ assert.equal((await call(session,null,first.cookie)).code,401);
+ assert.equal((await call(login,{email:'tony',password})).code,401);
+ assert.equal((await call(login,{email:'tony',password:next})).code,200);
+ assert.equal((await call(login,{email:'leo',password:'separate fixture'})).code,200);
+});
