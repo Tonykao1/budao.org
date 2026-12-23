@@ -17,8 +17,8 @@ function buildUrl(ref){
  'indent-poetry':'false'});
  return url;
 }
-async function read({resident,card,reference,env=process.env,transport=fetch,consume}){
- const flags=release(resident,card,env);
+async function read({resident,card,reference,env=process.env,transport=fetch,consume,rightsReady}){
+ const flags=release(resident,card,env,rightsReady);
  if(flags.workspace!=='open'||flags.esv!=='open')return [403,{reason:'esv_closed'}];
  const url=buildUrl(reference);
  if(!url)return [400,{reason:'invalid_reference'}];

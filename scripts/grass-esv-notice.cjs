@@ -15,6 +15,12 @@ async function install(){
  fs.writeFileSync(file,html);
  console.log('ESV rights statement installed');
 }
-if(process.env.VERCEL_ENV==='preview'||['test','open'].includes(process.env.GRASS_ESV)){
- install().catch(e=>{console.error('ESV copyright check failed',e.message);process.exitCode=1});
+async function run(){
+ const flag='api/_security/grass-rights-ready.json';
+ fs.writeFileSync(flag,'false');
+ if(process.env.VERCEL_ENV!=='preview'&&!['test','open'].includes(process.env.GRASS_ESV))return;
+ await install();
+ fs.writeFileSync(flag,'true');
 }
+run().catch(()=>console.warn('ESV notice unavailable. English reading suspended for this build.'));
+

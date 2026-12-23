@@ -4,10 +4,10 @@ const {buildUrl,read}=require('../api/_security/grass-esv');
 const flags=require('../api/_security/grass-release');
 const resident={id:'fixture',sheep:{}},card={status:'ACTIVATED'},env={GRASS_ESV:'test',GRASS_TESTERS:'fixture',ESV_API_KEY:'fake',GRASS_ESV_TERMS_CONFIRMED:'1'};
 const fake='[1] Sample one. [3] Sample three. (ESV)';
-const base={resident,card,reference:'John 1',env,consume:()=>true,transport:async()=>Response.json({passages:[fake]})};
+const base={rightsReady:true,resident,card,reference:'John 1',env,consume:()=>true,transport:async()=>Response.json({passages:[fake]})};
 test('ESV remains off without each gate and never grants access to another account',async()=>{
- for(const k of Object.keys(env))assert.notEqual(flags(resident,card,{...env,[k]:''}).esv,'open');
- for(const override of [{resident:null},{resident:{...resident,id:'other'}},{card:null},{env:{...env,GRASS_WORKSPACE:'paused'}},{env:{...env,GRASS_ESV:'paused'}}]){
+ for(const k of Object.keys(env))assert.notEqual(flags(resident,card,{...env,[k]:''},true).esv,'open');
+ for(const override of [{rightsReady:false},{resident:null},{resident:{...resident,id:'other'}},{card:null},{env:{...env,GRASS_WORKSPACE:'paused'}},{env:{...env,GRASS_ESV:'paused'}}]){
   assert.equal((await read({...base,...override}))[0],403);
  }
 });
