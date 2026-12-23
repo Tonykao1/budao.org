@@ -2,6 +2,8 @@
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const test = require("node:test");
+// Publishing tests simulate production route targets with local, synthetic sessions.
+process.env.NODE_ENV = "test";
 
 process.env.BUDAO_SESSION_SECRET = "mobile-tent-publishing-tests-with-32-plus-characters";
 process.env.GITHUB_TOKEN = "fake-token-for-local-fetch-mocks";
