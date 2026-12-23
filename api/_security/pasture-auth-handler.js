@@ -38,6 +38,7 @@ module.exports = async function handler(request,response){
         ]);
         return sendJson(response,200,{ok:true,
           user:{...resident,cardActivated:card?.status==='ACTIVATED'},
+          ...(url.searchParams.get('grass')==='1'?{grass:require('./grass-release')(resident,card)}:{}),
           card,founderClaim});
       }catch(error){
         console.error('pasture-card-read',String(error?.code||error?.message||error));

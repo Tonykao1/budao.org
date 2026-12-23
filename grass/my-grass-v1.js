@@ -259,7 +259,22 @@
     return next;
    }catch(e){tell(e.message||String(e));return null}
   }
+  function available(key){
+   if(key==='reading'||window.PastureResidentGate.feature(key)==='open')return true;
+   tell('此功能暂未开放，已有内容会保留。');return false;
+  }
+  function gateControls(){
+   const map={'next-reflection':'reflection','next-sharing':'sharing','backup-secure':'backup','restore-secure':'restore',play:'playback',rerecord:'recording',record:'recording','toggle-reading-mode':'recording'};
+   for(const el of root.querySelectorAll('button[data-action]')){
+    const key=el.dataset.tab||map[el.dataset.action];
+    if(!key||key==='reading')continue;
+    const mode=window.PastureResidentGate.feature(key);
+    if(mode==='hidden')el.hidden=true;
+    if(mode==='paused'){el.disabled=true;el.title='暂时停用';el.setAttribute('aria-disabled','true')}
+   }
+  }
   function setTab(next){
+   if(!available(next))return;
    if(!C.PHASES.includes(next))return;
    if(['arming','recording','paused','finalizing'].includes(journeyPhase)){tell('请先结束今日读经。');return}
    const legacy=!!getEntry()&&!draft.readingJourney;
@@ -271,6 +286,7 @@
   }
 
   async function enterReflection(){
+   if(!available('reflection'))return;
    if(!residentAccess()||!draft)return;
    if(journeyPhase!=='completed'||draft.readingJourney?.status!=='completed'){
     tell('请先在经文页结束实际录音或默录，待封存完成。');return;
@@ -868,6 +884,7 @@ function stageReading(){
     '</footer>'+
     '<input type="file" id="gsBackupRestoreFile" data-grass-backup-file accept=".json,application/json" hidden aria-label="选择我的牧草加密备份文件">'+
     '<div class="gs-status" id="gsStatus" role="status" aria-live="polite">'+escape(notice)+'</div>';
+   gateControls();
    if(tab==='reading'&&!archiveOpen&&!rerecordOriginal&&draft.reading.audioId&&(draft.scripture.verifiedAgainstRecording||draft.readingJourney?.status==='completed')){
     const host=$('#gsAudioHost');
     if(host&&activePlayer&&activePlayer.dataset.audioId===draft.reading.audioId&&
@@ -1259,6 +1276,7 @@ async function deleteAudio(id){
    return Math.max(0,Math.min(model.total,mediaMs/duration*model.total));
   }
 async function togglePlayback(){
+   if(!available('playback'))return;
  if(!draft.reading.audioId){tell('还没有可回听的本人原声。');return}
  if(!draft.scripture.verifiedAgainstRecording&&draft.readingJourney?.status!=='completed'){tell('这份旧版原声尚未与经文绑定。');return}
  let player=activePlayer;
@@ -1309,6 +1327,7 @@ function rerecordAudio(){
  tell('进入重录准备：请点击左页本章想开始的一节；实际读到哪里就可以在哪里结束，原声在新录音保存前不会改变。');
 }
 async function startOrStopRecording(){
+   if(!available('recording'))return;
    if(recorder?.state==='recording'){recorder.stop();return}
    if(audioPending)return;
    if(draft.reading.audioId){tell('已经有一份录音；如要替换，请使用「↻ 重录」。');return}
@@ -1460,6 +1479,7 @@ async function startOrStopRecording(){
    tell(message);emitJourneyState();render();
   }
   async function startJourney(point){
+   if(!available('recording'))return;
    if(['arming','recording','paused','finalizing'].includes(journeyPhase))return;
    if((draft.readingJourney?.status==='completed'||draft.reading.audioId)&&!rerecordOriginal){
     tell('这次读经已有原声；如需纠正读错的内容，请使用「重新录音」。');return;
@@ -1768,6 +1788,7 @@ async function startOrStopRecording(){
   }
 
   async function secureExportBackup(){
+   if(!available('backup'))return;
    const Backup=window.BudaoGrassPrivateBackup;
    if(!Backup){tell('安全备份组件未载入；没有导出私人数据。');return}
    if(backupBusy||cloudPrepareBusy||cloudRestoreBusy||!residentAccess()||scope!==residentScope()||!draft)return;
@@ -1802,6 +1823,7 @@ async function startOrStopRecording(){
    node.value='';node.click();
   }
   async function secureRestoreBackup(file){
+   if(!available('restore'))return;
    const Backup=window.BudaoGrassPrivateBackup;
    if(!Backup){tell('安全恢复组件未载入，未更动现有古卷。');return}
    if(backupBusy||cloudPrepareBusy||cloudRestoreBusy||!file||!residentAccess()||scope!==residentScope())return;
