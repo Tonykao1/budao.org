@@ -276,6 +276,7 @@
   async function signedIn(username) {
     leader = username;
     $("#leaderName").textContent = username;
+    const security = $("#accountLink"); if (security) security.hidden = username !== "tony";
     show(editorView);
     try {
       await loadRoutes();

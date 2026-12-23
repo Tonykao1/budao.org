@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>账号与安全 · BUDAO 帐篷</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f2ea;color:#243c34;font:16px/1.65 system-ui,sans-serif}
+main{width:min(92vw,620px);margin:30px auto 80px}header,.line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+header{border-bottom:1px solid #c6cec2;padding-bottom:15px;font-size:14px}a{color:#235444;text-underline-offset:4px}
+h1,h2{font-family:Georgia,"Songti SC",serif;font-weight:600;letter-spacing:.06em}h1{font-size:29px;margin:24px 0 2px}h2{font-size:20px;margin:0 0 12px}
+section{background:#fffefa;border:1px solid #d8dace;border-radius:16px;padding:clamp(17px,4vw,28px);margin:20px 0}
+small,p{color:#546559;font-size:14px;margin:6px 0 12px}label{display:block;font-size:15px;margin:14px 0}
+input,button{font:inherit;padding:11px 15px;border-radius:8px;border:1px solid #9dab9d}input{display:block;width:100%;margin-top:5px;background:#fbfbf6;color:inherit}
+button{background:transparent;color:#214c3e;cursor:pointer}button[type=submit]{width:100%;background:#235141;color:white;border-color:#235141}
+button:disabled{opacity:.6;cursor:wait}button:focus-visible,input:focus-visible{outline:3px solid #ba823b;outline-offset:2px}
+#status:not(:empty),#proof{padding:14px;background:#f4e7d1;color:#683c12;border-radius:8px;overflow-wrap:anywhere}
+#proof{margin:16px 0}code{display:block;font-size:15px;font-weight:600;user-select:all;margin:10px 0}
+ul{padding:0;list-style:none}li{border-top:1px solid #e0e3dc;padding:12px 0}li small{display:block;margin:0}
+</style>
+<script defer src="/tent-account.js?v=20261223"></script>
+</head>
+<body><main>
+<header><span>BUDAO　/　帐篷</span><a id="back" href="/tent.html">返回帐篷</a></header>
+<h1>账号与安全</h1>
+<div id="identity"></div>
+<p id="status" role="status" tabindex="-1">正在核对登录状态…</p>
+<a id="login" href="/tent.html" hidden>重新登录帐篷</a>
+<div id="panel" hidden>
+<section>
+<h2>修改密码</h2>
+<p id="changed"></p>
+<div id="proof" hidden><strong>首次改密需要确认身份</strong>
+<p id="proofText"></p><code id="number"></code><button id="refresh" type="button">查看确认结果</button></div>
+<form method="post" autocomplete="on">
+<input hidden id="name" autocomplete="username" readonly>
+<label>当前密码<input type="password" id="current" autocomplete="current-password" required maxlength="256"></label>
+<div id="newFields">
+<label>新密码<input type="password" id="next" autocomplete="new-password" minlength="15" maxlength="256" aria-describedby="help" required></label>
+<p id="help">至少 15 个字符。可以用一句只有你知道的长句，避免重复使用其他网站的密码。</p>
+<label>再次输入新密码<input type="password" id="repeat" autocomplete="new-password" maxlength="256" required></label>
+<p>保存后，这个账号在所有设备上都会退出，请用新密码重新登录。居民账号和原有权限保持不变。</p>
+</div>
+<button type="submit" id="save">保存新密码</button>
+</form>
+</section>
+<section><h2>已登录的设备</h2>
+<p>每次登录单独列出，设备名称根据浏览器估计。早期登录可能未列出，也会随退出操作一起失效。</p>
+<ul id="devices"></ul>
+<button id="others">退出其他设备</button>
+</section>
+</div>
+</main></body></html>

@@ -1,4 +1,4 @@
-const { authConfigurationStatus, authenticateCredentials, createSessionCookie } = require("../_security/auth");
+const { authConfigurationStatus, verifyAccount, createSessionCookie } = require("../_security/auth");
 const { requireJsonPost, requireSameOrigin, sendJson } = require("../_security/http");
 const { clientIp, consume } = require("../_security/rate-limit");
 
@@ -25,7 +25,9 @@ module.exports = async function handler(request, response) {
     return sendJson(response, 400, { ok: false, reason: "invalid_request" });
   }
 
-  const user = authenticateCredentials(parsed.body.email, parsed.body.password);
+  let user;
+  try { user = await verifyAccount(parsed.body.email, parsed.body.password, request); }
+  catch { return sendJson(response,503,{ok:false,reason:"auth_unavailable"}); }
   if (!user) return sendJson(response, 401, { ok: false, reason: "invalid_credentials" });
 
   try {

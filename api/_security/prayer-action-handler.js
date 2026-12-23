@@ -13,7 +13,7 @@ function createPrayerActionHandler(dependencies = {}) {
   const fetchContact = dependencies.fetchContact || ((user, prayerId) => getClaimedPrayerContact(getDb(), user, prayerId));
   const auditContact = dependencies.auditContact || ((user, prayerId) => recordPrayerAudit(getDb(), user, [prayerId], "CONTACT_VIEW"));
   return async function prayerActionHandler(request, response) {
-    const user = getAuthorizedPrayerLeader(request);
+    const user = await getAuthorizedPrayerLeader(request);
     if (!user) return sendJson(response, 401, { ok: false, reason: "authentication_required" });
     const parsed = requireJsonPost(request, 2048);
     if (parsed.error) return sendJson(response, parsed.status, { ok: false, reason: parsed.error });

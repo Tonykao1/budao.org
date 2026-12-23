@@ -1,7 +1,7 @@
 'use strict';
 // Steward-only resident directory. No subscription inference or bulk email export.
 const crypto = require('node:crypto');
-const {getAuthenticatedPublisher,isSteward,authenticateCredentials}=require('./auth');
+const {getAuthenticatedPublisher,isSteward,verifyAccount}=require('./auth');
 const {requireJsonPost,requireSameOrigin,sendJson}=require('./http');
 const {consume,clientIp}=require('./rate-limit');
 const {reserve}=require('./pasture-steward-rate');
@@ -24,11 +24,11 @@ function decrypt(row,env=process.env){
 function enabled(env){return env.VERCEL_ENV==='production'&&env.PASTURE_STEWARD_ENABLED==='1';}
 function makeHandler(deps={}){
   const env=deps.env||process.env, auth=deps.auth||getAuthenticatedPublisher,
-    verify=deps.verify||authenticateCredentials, rate=deps.rate||consume, durableRate=deps.durableRate||reserve;
+    verify=deps.verify||verifyAccount, rate=deps.rate||consume, durableRate=deps.durableRate||reserve;
   const db=deps.db||(()=>require('@neondatabase/serverless').neon(getDatabaseUrl()));
   return async function(request,response){
     const reply=(status,body)=>sendJson(response,status,body);
-    const operator=auth(request);
+    const operator=await auth(request);
     if(!isSteward(operator))return reply(403,{ok:false,reason:'forbidden'});
     if(!enabled(env))return reply(503,{ok:false,reason:'steward_disabled'});
     try{
@@ -75,7 +75,7 @@ function makeHandler(deps={}){
       if(!rate('pasture-steward-reveal:'+operator.id+':'+clientIp(request),5,15*60_000))return reply(429,{ok:false,reason:'rate_limited'});
       const q=db();
       if(!await durableRate(q,operator.id))return reply(429,{ok:false,reason:'rate_limited'});
-      const confirmed=verify(operator.username,password);
+      const confirmed=await verify(operator.username,password);
       if(!isSteward(confirmed)||confirmed.id!==operator.id)return reply(401,{ok:false,reason:'reauth_required'});
       const rows=await q("SELECT email_ciphertext,email_nonce,email_tag,email_masked,email_hash FROM pasture_users WHERE id=$1::uuid",[userId]);
       if(!rows[0])return reply(404,{ok:false,reason:'not_found'});

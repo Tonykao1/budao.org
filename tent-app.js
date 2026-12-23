@@ -310,6 +310,7 @@
       // sees it; the server independently enforces steward authorization.
       const existingStewardLink = document.getElementById("pasture-steward-entry");
       if (existingStewardLink) existingStewardLink.remove();
+      document.getElementById("tent-account-entry")?.remove();
       if (currentUserEmail === "tony") {
         const entrance = document.querySelector(".tent-entrance");
         if (entrance) {
@@ -318,7 +319,15 @@
           link.href = "/pasture-steward.html";
           link.textContent = "牧场管家";
           link.style.cssText = "font-size:12px;color:inherit;opacity:.85;text-decoration:underline";
-          entrance.appendChild(link);
+          const nav = document.createElement("nav");
+          nav.id = "tent-account-entry";
+          nav.style.cssText = "display:flex;gap:20px;align-items:center;padding:8px";
+          const security = document.createElement("a");
+          security.href = "/tent-account.html";
+          security.textContent = "账号与安全";
+          security.style.cssText = link.style.cssText;
+          nav.append(link, security);
+          entrance.appendChild(nav);
         }
       }
       entryForm.reset();

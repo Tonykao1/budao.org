@@ -16,7 +16,7 @@ module.exports=async function handle(req,res,url){
   const admin=url.searchParams.get('mailbox')==='steward';
   let actor;
   if(admin){
-   if(env.PASTURE_STEWARD_ENABLED!=='1'||!isSteward(getAuthenticatedPublisher(req)))return fail(403);
+   if(env.PASTURE_STEWARD_ENABLED!=='1'||!isSteward(await getAuthenticatedPublisher(req)))return fail(403);
    actor='steward';
   }else{
    const domain=require('./pasture-auth-domain'),store=require('./pasture-auth-store');
