@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>牧场信箱 · 步道</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:760px;padding:clamp(14px,4vw,32px);background:#faf6ea;color:#303d31;font:15px/1.65 system-ui,sans-serif}
+header,nav,footer,.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px dashed #938d75;padding-bottom:16px}
+h1,h2{font:600 23px/1.5 Georgia,"Songti SC",serif;letter-spacing:.06em;margin:2px 0}
+small,time,footer{font-size:13px;color:#65624f}small{letter-spacing:.09em}
+nav{margin:14px 0;gap:4px}button,a{color:#27513e}
+button,input,textarea,select{font:inherit;border-radius:7px;border:1px solid #cfcbb8;padding:9px;background:#fffdf7;color:inherit;max-width:100%}
+button{cursor:pointer;padding:8px 12px}button:hover{border-color:#38634b}
+button:disabled{opacity:.6;cursor:wait}nav button{border-color:transparent;background:none;padding:7px 9px}
+button[aria-current],.primary{background:#2d5544;color:white}
+.row{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;text-align:left;gap:8px;width:100%;margin:8px 0;padding:14px 10px}
+.row span:first-child{color:#a54c32;font-size:21px;text-align:center}
+.row small{display:block;letter-spacing:0}.row time{font:12px monospace}.row strong{color:#1c4835}
+article,form,.blank{padding:clamp(15px,4vw,32px);background:#fffdf7;border:1px solid #ddd5bf;border-radius:9px;margin:12px 0;box-shadow:0 3px 0 #e6dfcc}
+article p{white-space:pre-wrap;font:17px/2 Georgia,"Songti SC",serif}
+main{overflow-wrap:anywhere}img{width:100%;height:auto;border-radius:4px}
+label{display:block;margin:12px 0}input,select,textarea{display:block;width:100%;font-size:16px;margin-top:4px}
+textarea{resize:vertical}input[type=checkbox]{width:auto;display:inline}
+fieldset{border:1px dashed #bbb6a0;max-height:210px;overflow:auto;min-width:0}fieldset label{margin:4px}
+.stamp{display:inline-block;font:12px monospace;transform:rotate(-5deg);border:3px double;padding:6px;color:#994432;letter-spacing:.06em}
+footer{justify-content:space-between;margin-top:24px}#notice{color:#924121}#notice:empty{display:none}
+:focus-visible{outline:3px solid #bf7b37;outline-offset:2px}
+</style>
+<header><div><small>BUDAO　/　同路原野</small><h1>牧场信箱</h1></div><button id="close">返回牧场</button></header>
+<nav aria-label="信件分类"></nav><div id="notice" role="status"></div>
+<main tabindex="-1">正在取信…</main>
+<footer><span>站内信与电子邮件订阅相互独立。</span><a target="_top" href="/pasture-mail-preferences.html">邮件偏好</a></footer>
+<script src="/pasture-mailbox.js?v=20261223"></script></html>

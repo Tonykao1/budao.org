@@ -65,6 +65,7 @@ async function mailbox(q,box,actor,b){
    ' ORDER BY m.delivery '+(folder==='pending'?'ASC':'DESC')+',m.id LIMIT 31 OFFSET '+page*30,params);
   return {more:rows.length>30,rows:rows.slice(0,30).map(r=>{
    const content=r.kind==='card'?{title:'原野有光 · CHRISTMAS 2026',body:'圣诞快乐，同行者。'}:box.open(r.batch,r.payload);
+   if(folder==='pending'&&!admin)delete content.body;
    return {...content,id:r.id,kind:r.kind,delivery:r.delivery,parent:r.parent,
     ...(grouped?{total:r.total}:{opened:!!r.opened,starred:r.starred}),
     ...(admin&&r.total===1?{resident:r.resident,label:r.label}:{})};
@@ -87,6 +88,8 @@ async function mailbox(q,box,actor,b){
  const title=field(b.title,100),body=field(b.body,5000);
  const recipients=admin&&Array.isArray(b.recipients)?[...new Set(b.recipients.map(uuid))]:[];
  const at=field(b.at||'',40);
+ check(!at||Number.isFinite(Date.parse(at)));
+ check(admin?(!parent||kind==='care'&&recipients.length===1):((kind==='reply')===!!parent));
  if(action==='draft'){
   const payload=box.seal(owner+id,{kind,title,body,at,parent,recipients});
   await q(`INSERT INTO pasture_mail_drafts(owner_key,id,payload) VALUES($1,$2,$3)
@@ -104,10 +107,16 @@ async function mailbox(q,box,actor,b){
   if(kind==='reply')check(parent&&!at&&(await q("SELECT 1 FROM pasture_inbox WHERE id=$1 AND resident=$2 AND kind NOT IN ('reply','future') AND "+visible,[parent,owner])).length);
   else check(!parent&&at);
  }
- const previous=await q('SELECT count(*)::int AS total FROM pasture_inbox WHERE batch=$1',[batch]);
- if(previous[0].total)return {total:previous[0].total,duplicate:true};
+ const previous=await q('SELECT resident,parent,kind,payload,delivery,cancelled FROM pasture_inbox WHERE batch=$1',[batch]);
+ if(previous.length){
+  const first=previous[0],old=box.open(batch,first.payload);
+  check(!first.cancelled&&first.kind===kind&&first.parent===parent&&old.title===title&&old.body===body&&
+    (!at||Date.parse(at)===new Date(first.delivery).getTime())&&
+    previous.length===recipients.length&&previous.every(r=>recipients.includes(r.resident)),409);
+  return {total:previous.length,duplicate:true};
+ }
  if(at)check(Number.isFinite(Date.parse(at))&&Date.parse(at)>Date.now());
- const rows=await q(`WITH targets AS (SELECT id FROM pasture_users WHERE status='ACTIVE' AND id=ANY($1::uuid[])),
+ await q(`WITH targets AS (SELECT id FROM pasture_users WHERE status='ACTIVE' AND id=ANY($1::uuid[])),
  inserted AS (
  INSERT INTO pasture_inbox(batch,resident,kind,payload,parent,delivery)
  SELECT $2,id,$3,$4,$5,coalesce($6::timestamptz,now()) FROM targets

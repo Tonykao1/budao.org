@@ -37,7 +37,7 @@ test('pasture mailbox: delivery, recipient isolation, drafts, reply and schedule
  await run(op,'send',{...letter,id:id(),kind:'care',parent:received.id,recipients:[x]});
  const future={...letter,id:id(),kind:'future',at:new Date(Date.now()+600000).toISOString()};
  await run(x,'send',future);
- const [pending]=await list(x,'pending');a.equal((await list(op,'pending')).length,0);
+ const [pending]=await list(x,'pending');a.equal((await list(op,'pending')).length,0);a.equal(pending.body,undefined);
  await a.rejects(run(x,'read',pending));await a.rejects(run(y,'cancel',pending));
  await a.rejects(run(op,'cancel',pending));await run(x,'cancel',pending);
  a.equal((await list(x,'pending')).length,0);

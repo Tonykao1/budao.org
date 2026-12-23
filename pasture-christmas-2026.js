@@ -12,6 +12,7 @@
   if(!dialog.open)dialog.showModal();
  }
  async function mount(){
+  if(window.BudaoMailbox)return window.BudaoMailbox.mount();
   if(pending)return pending;
   pending=(async()=>{
    try{
