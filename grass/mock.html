@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>模拟测试 我的牧草 · 同路原野</title>
+<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://cdn.jsdelivr.net; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; form-action 'none'">
+<link rel="stylesheet" href="my-grass-v1.css"><link rel="stylesheet" href="my-grass-immersive-v04.css">
+<style>
+*{box-sizing:border-box} body{margin:0;overflow:hidden;background:#18332b;color:#fff9dd;font-family:system-ui,sans-serif}button,select,input,textarea{font:inherit}button{cursor:pointer}
+.book-layer{position:fixed;display:flex}#back{position:fixed;right:5px;top:max(3px,env(safe-area-inset-top));z-index:120;border:1px solid #b5a480;border-radius:6px;background:#274639;color:#fff7da;padding:4px 9px;font-size:13px}
+#reason{margin:20vh auto;max-width:26em;padding:22px;line-height:1.9}body:not(.grassbook-open) .book-layer{display:none}
+</style>
+<button id="back">返回牧场</button><p id="reason" role="status">正在核对步道卡…</p>
+<button id="grassBookBtn" hidden></button><section class="book-layer" id="bookLayer"><div class="book-object"><span id="refDisplay" hidden>创 1</span></div></section>
+<script src="mock.js"></script><script src="access.js"></script>
+<script src="my-grass-folio-v04.js"></script>
+<script src="my-grass-bible-v04.js"></script>
+<script src="my-grass-core.js"></script>
+<script src="my-grass-audio-render-v1.js"></script>
+<script src="my-grass-private-backup-v1.js"></script>
+<script src="my-grass-v1.js"></script>
+<script data-my-grass-reading-v1="1" src="my-grass-reading-v1.js"></script>

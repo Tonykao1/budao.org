@@ -40,16 +40,18 @@
   })).filter(v=>Number.isFinite(v.verse)&&v.verse>0&&v.text);
  }
 
- async function loadReadingChapter(book,chapter,translationId,fetchImpl) {
+ async function loadReadingChapter(book,chapter,translationId,fetchImpl,page=0) {
   if(!B)throw Error('圣经经卷引擎尚未载入。');
  const meta=B.bookMeta(book),ch=B.clampChapter(meta.abbr,chapter);
   const id=translationId===ESV_ID||translationId===ESV_NAME?ESV_ID:CUV_ID;
   if(id===ESV_ID){
-   const passage=await B.loadTranslationPassage(meta.abbr+' '+ch,ESV_ID,fetchImpl);
+   const pages=B.esvPages(meta.abbr,ch);
+   const passage=await B.loadTranslationPassage(pages[page],ESV_ID,fetchImpl);
    const verses=parseEsvNumberedText(passage.text);
+   if(verses.some((v,i)=>v.verse>176||(i&&v.verse<=verses[i-1].verse)))throw Error('经节编号异常，请重新载入。');
    if(!verses.length)throw Error('ESV 本章没有返回可定位的节号。');
    return {
-    reference:meta.abbr+' '+ch,translation:ESV_NAME,source:ESV_ID,storage:'reference-only',copyright:passage.copyright||'ESV',
+    reference:meta.abbr+' '+ch,translation:ESV_NAME,source:ESV_ID,pages,page,storage:'reference-only',copyright:passage.copyright||'ESV',
     verses:verses.map(v=>({...v,id:B.verseId(meta.abbr,ch,v.verse)}))
    };
   }
@@ -66,6 +68,17 @@
   C.setReadingSessionRequired(false);C.setReadingJourneyRequired(true);
   let session=null,journey=null,journeyPhase='idle',journeyElapsed=0,journeyConfirm=false,journeyError='',activeChapter=null,chapterKey='',loadToken=0,stopped=false,observer=null;
   const cache=new Map();
+  let pageIndex=0,pageBook='';
+  function pageFor(p){
+   const key=p.book+' '+p.chapter;
+   if(key!==pageBook){pageBook=key;pageIndex=0}
+   if(journey?.translation===ESV_NAME&&journey.book===p.book&&journey.chapter===p.chapter){
+    pageIndex=Math.max(0,B.esvPages(p.book,p.chapter).findIndex(ref=>{
+     const range=B.parse(ref);return range.whole||(journey.startVerse>=range.start&&journey.startVerse<=range.end);
+    }));
+   }
+   return pageIndex;
+  }
   let timer=null,lastStageKey='',lastReaderSignature='',lastReaderNode=null;
 
   function esc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -74,7 +87,7 @@
   function dispatchInput(node){if(node)node.dispatchEvent(new root.Event('input',{bubbles:true}))}
   function translationId(){
    const ws=workspace(),picker=ws?.querySelector('#gsTranslationPicker'),hidden=ws?.querySelector('[data-field="translation"]');
-   const value=picker?.value||ws?.dataset.scriptureTranslation||hidden?.value||'';
+   const value=picker?.value||hidden?.value||ws?.dataset.scriptureTranslation||'';
    return value===ESV_ID||value===ESV_NAME?ESV_ID:CUV_ID;
   }
   function currentParsed(){const ref=workspace()?.querySelector('[data-field="reference"]')?.value||'';return B.parse(ref)}
@@ -141,10 +154,13 @@
   }
   function renderReader(){
    const ws=workspace(),reader=ws?.querySelector('#gsVerseReader'),guide=ws?.querySelector('#gsReceptionGuide');
-   if(guide)guide.innerHTML=guideText();
+   if(guide&&guide.innerHTML!==guideText())guide.innerHTML=guideText();
    const signature=activeChapter?(chapterKey+'|'+(journeyPhase||'idle')+'|'+(journey?.reference||'')+'|'+(journey?.segments?.length||0)):'none';
    if(reader&&activeChapter&&(reader!==lastReaderNode||signature!==lastReaderSignature)){
-    reader.innerHTML=activeChapter.verses.map(verseMarkup).join('');lastReaderSignature=signature;lastReaderNode=reader;
+    const english=activeChapter.source===ESV_ID;
+    reader.lang=english?'en':'zh-CN';
+    const ranges=english&&activeChapter.pages.length>1?'<div class="esv-parts" lang="zh-CN">分段阅读 '+activeChapter.pages.map((ref,i)=>'<button type="button" data-esv-page="'+i+'" '+(journey||i===activeChapter.page?'disabled':'')+'>'+esc(ref.split(':')[1])+'</button>').join(' ')+'</div>':'';
+    reader.innerHTML=ranges+activeChapter.verses.map(verseMarkup).join('');lastReaderSignature=signature;lastReaderNode=reader;
    }
    renderReadingStatus();
   }
@@ -156,14 +172,15 @@
    reader.innerHTML='<span class="gs-small">正在展开本章经文……</span>';
    try{
     let chapter=cache.get(key)||null;
-    if(!chapter)chapter=await loadReadingChapter(p.book,p.chapter,tid);
+    if(tid===ESV_ID&&root.PastureResidentGate?.feature('esv')!=='open')throw Error('ESV 暂未开放。已保存的录音可继续回听。');
+    if(!chapter)chapter=await loadReadingChapter(p.book,p.chapter,tid,undefined,tid===ESV_ID?pageFor(p):0);
     if(stopped||token!==loadToken||!workspace()?.querySelector('#gsVerseReader'))return;
     activeChapter=chapter;chapterKey=key;
-    cache.set(key,chapter);
+    if(tid!==ESV_ID)cache.set(key,chapter);
     renderReader();
    }catch(error){
     if(stopped||token!==loadToken)return;activeChapter=null;chapterKey='';
-    const current=workspace()?.querySelector('#gsVerseReader');if(current)current.innerHTML='<span class="gs-small">'+esc(error.message||String(error))+'</span>';
+    const current=workspace()?.querySelector('#gsVerseReader');if(current)current.innerHTML='<span class="gs-small">'+esc(error.message||String(error))+'</span> <button type="button" data-esv-retry>重新载入</button>';
    }
   }
 
@@ -258,7 +275,9 @@
    }
    if(journeyPhase!=='recording'||journeyConfirm||!journey)return;
    if(point.verse===journey.endVerse)return;
-   if(point.verse!==journey.endVerse+1){status('当前正在读第'+journey.endVerse+'节，请从下一节继续。');return}
+   const idx=activeChapter.verses.findIndex(v=>v.verse===journey.endVerse);
+   if(point.translation===ESV_NAME&&idx>=0&&activeChapter.verses[idx+1]?.verse===point.verse)point.afterVerse=journey.endVerse;
+   if(point.verse!==journey.endVerse+1&&point.afterVerse!==journey.endVerse){status('当前正在读第'+journey.endVerse+'节，请从下一节继续。');return}
    doc.dispatchEvent(new root.CustomEvent('mygrass:journey-advance-request',{detail:{point}}));
   }
   function onJourneyState(event){
@@ -301,6 +320,10 @@
     event.preventDefault();event.stopImmediatePropagation();
     const warning=doc.querySelector('#gsNavWarning');if(warning)warning.textContent=['arming','recording','paused','finalizing'].includes(journeyPhase)?'请先结束今日读经，再翻到另一章。':'本次读经已完成；请先「新开一页」，再翻到另一章。';return;
    }
+   if(button.hasAttribute?.('data-esv-retry')){hydrateChapter();return}
+   if(button.hasAttribute?.('data-esv-page')&&!journey&&journeyPhase!=='arming'){
+    pageIndex=Number(button.dataset.esvPage);lastReaderNode=null;activeChapter=null;hydrateChapter();return;
+   }
    const action=button.dataset.action;
    if(action==='verse-select'){event.preventDefault();event.stopImmediatePropagation();selectVerse(button);return}
    if(action==='end-journey-ask'){event.preventDefault();event.stopImmediatePropagation();doc.dispatchEvent(new root.CustomEvent('mygrass:journey-pause-request'));return}
@@ -321,12 +344,12 @@
   }
   function onChange(event){
    if(event.target.id==='gsTranslationPicker'){
-    if(journey){
+    if(journey||journeyPhase==='arming'){
      event.preventDefault();event.stopImmediatePropagation();
-     event.target.value=journey.translation===ESV_NAME?ESV_ID:CUV_ID;
+     event.target.value=(journey?.translation||activeChapter?.translation)===ESV_NAME?ESV_ID:CUV_ID;
      status('本次阅读已经与当前译本绑定；如要换译本，请新开一页。');return;
     }
-    activeChapter=null;chapterKey='';lastStageKey='';loadToken++;root.setTimeout(()=>schedule(20),0);
+    pageIndex=0;activeChapter=null;chapterKey='';lastStageKey='';loadToken++;root.setTimeout(()=>schedule(20),0);
    }
   }
 

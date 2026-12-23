@@ -113,7 +113,7 @@
   function normalizeReadingJourney(value){
     if(value==null)return null;
     const segments=Array.isArray(value.segments)?value.segments.map(s=>({
-      verse:Number(s.verse),verseId:trim(s.verseId),
+      verse:Number(s.verse),verseId:trim(s.verseId),...(value.translation===ESV_NAME&&Number.isInteger(s.afterVerse)?{afterVerse:s.afterVerse}:{}),
       startMs:Number(s.startMs),endMs:s.endMs==null?null:Number(s.endMs)
     })):[];
     if(!segments.length)throw Error('Journey 缺少经节时间线。');
@@ -123,7 +123,9 @@
     if(first.startMs!==0)throw Error('Journey 必须从零开始。');
     for(let i=0;i<segments.length;i++){
       const seg=segments[i],expected=point.osis+'.'+point.chapter+'.'+seg.verse;
-      if(seg.verseId!==expected||seg.verse!==first.verse+i||!Number.isFinite(seg.startMs)||seg.startMs<0)
+      const prev=i?segments[i-1].verse:null;
+      const gap=i&&value.translation===ESV_NAME&&seg.afterVerse===prev&&seg.verse>prev+1;
+      if(!Number.isInteger(seg.verse)||seg.verse>176||seg.verseId!==expected||(i&&seg.verse!==prev+1&&!gap)||!Number.isFinite(seg.startMs)||seg.startMs<0)
         throw Error('Journey 经节必须连续且编号准确。');
       if(i&&segments[i-1].endMs!==seg.startMs)throw Error('Journey 时间节点必须连续。');
       if(i<segments.length-1&&(seg.endMs==null||seg.endMs<seg.startMs))throw Error('Journey 时间线不完整。');
@@ -158,12 +160,13 @@
     const last=current.segments.at(-1);
     if(p.book!==current.book||p.chapter!==current.chapter)throw Error('一次读经不能跨章节。');
     if(p.verse===last.verse)return journey;
-    if(p.verse!==last.verse+1)throw Error('请从下一节连续阅读。');
+    const gap=current.translation===ESV_NAME&&point.translation===ESV_NAME&&point.afterVerse===last.verse&&p.verse>last.verse+1;
+    if(p.verse!==last.verse+1&&!gap)throw Error('请从下一节连续阅读。');
     const ms=Number(elapsedMs);
     if(!Number.isFinite(ms)||ms<=last.startMs)throw Error('经节时间必须递增。');
     const segments=current.segments.map(s=>({...s}));
     segments.at(-1).endMs=ms;
-    segments.push({verse:p.verse,verseId:p.verseId,startMs:ms,endMs:null});
+    segments.push({verse:p.verse,verseId:p.verseId,startMs:ms,endMs:null,...(gap?{afterVerse:last.verse}:{})});
     return normalizeReadingJourney({...current,segments});
   }
   function completeReadingJourney(journey,elapsedMs,completedAt,audioMeta){
