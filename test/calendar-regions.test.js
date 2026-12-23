@@ -32,3 +32,15 @@ test("Regional labels stay local", () => {
   }
   assert.equal(describe("2026-12-25","GLOBAL").festival,"圣诞节");
 });
+
+test("Solar terms remain visible in every region and take priority on shared dates", () => {
+  for (const region of ["CN","TH","JP","KR","US","ES","GLOBAL"]) {
+    assert.equal(describe("2026-12-22",region).label,"冬至");
+    assert.equal(describe("2027-01-05",region).label,"小寒");
+    assert.equal(describe("2027-01-20",region).label,"大寒");
+  }
+  const shared = describe("2026-05-05","JP");
+  assert.equal(shared.label,"立夏");
+  assert.match(shared.detail,/儿童节 · 立夏/);
+  assert.equal(shared.lunar,"");
+});
