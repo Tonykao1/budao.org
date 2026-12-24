@@ -4,6 +4,7 @@
   const entryForm = document.querySelector(".entry-form");
   const loginMessage = document.querySelector(".login-message");
   const routeForm = document.querySelector(".route-form");
+  const zones = window.BudaoZonePicker.mount(routeForm, "trailDate", "meetingTime");
   const pathChoices = Array.from(document.querySelectorAll(".path-choice"));
   const returnEntranceButton = document.querySelector(".return-entrance");
   const routeImages = document.getElementById("routeImages");
@@ -432,6 +433,12 @@
   routeForm.addEventListener("submit", function (event) {
     event.preventDefault();
 
+    const zoneIssue = zones.issue();
+    if (zoneIssue) {
+      routeMessage.textContent = zoneIssue;
+      routeForm.elements.timezone.focus();
+      return;
+    }
     placeTrail(function () {
       return buildTrailRecord(routeForm).then(function (trail) {
       activeTrail = trail;
@@ -621,7 +628,7 @@
     setValue(routeForm, "distance", route.distance || "");
     setValue(routeForm, "elevationGain", route.elevation || "");
     setValue(routeForm, "routeLocation", locationForForm(route));
-    setValue(routeForm, "timezone", normalizeTimezone(route.timezone || (route.slot === "BACBC" ? "America/Los_Angeles" : "Asia/Shanghai"), route.slot === "BACBC" ? "America/Los_Angeles" : "Asia/Shanghai"));
+    zones.restore(normalizeTimezone(route.timezone || (route.slot === "BACBC" ? "America/Los_Angeles" : "Asia/Shanghai"), route.slot === "BACBC" ? "America/Los_Angeles" : "Asia/Shanghai"));
     setValue(routeForm, "duration", route.duration || "");
     setValue(routeForm, "meetingPlace", route.meetingPlace || "");
     setValue(routeForm, "surfaceDescription", route.surface || "");
@@ -647,7 +654,7 @@
     setValue(routeForm, "distance", source.distance || "");
     setValue(routeForm, "elevationGain", source.elevationGain || "");
     setValue(routeForm, "routeLocation", source.routeLocation || "");
-    setValue(routeForm, "timezone", normalizeTimezone(source.timezone || (source.slot === "BACBC" ? "America/Los_Angeles" : "Asia/Shanghai"), source.slot === "BACBC" ? "America/Los_Angeles" : "Asia/Shanghai"));
+    zones.restore(normalizeTimezone(source.timezone || (source.slot === "BACBC" ? "America/Los_Angeles" : "Asia/Shanghai"), source.slot === "BACBC" ? "America/Los_Angeles" : "Asia/Shanghai"));
     setValue(routeForm, "duration", source.duration || "");
     setValue(routeForm, "meetingPlace", source.meetingPlace || "");
     setValue(routeForm, "surfaceDescription", source.surfaceDescription || "");
@@ -726,15 +733,8 @@
     const raw = String(value || "").trim();
     if (!raw) return fallback || "Asia/Shanghai";
 
-    if (mapping[raw]) return mapping[raw];
-
-    try {
-      // If it's a valid IANA timezone, this will not throw.
-      Intl.DateTimeFormat(undefined, { timeZone: raw });
-      return raw;
-    } catch (e) {
-      return fallback || "Asia/Shanghai";
-    }
+    // Preserve an unfamiliar stored ID so editing never silently changes its time.
+    return Object.prototype.hasOwnProperty.call(mapping, raw) ? mapping[raw] : raw;
   }
 
   function ensureClearImageButton() {
@@ -1169,6 +1169,8 @@
   }
 
   function publishFailureText(error) {
+    if (error && error.reason === "invalid_timezone") return "请重新选择集合地时区。";
+    if (error && error.reason === "nonexistent_local_time") return "时钟调整跳过了这个时间，请更换集合时间。";
     if (error && ["image_upload_failed", "invalid_image", "unsupported_image_type", "image_too_large", "upload_failed", "upload_conflict", "upload_unavailable"].includes(error.reason)) {
       return "路线图片还没有被送出，请保留当前页面后重试。";
     }
@@ -1396,23 +1398,12 @@
   }
 
   function getUtcLabel(timezone, date, time) {
-    if (!timezone || !date) {
-      return "UTC+8";
-    }
-
-    const target = new Date(normalizeDate(date) + "T" + (time || "00:00") + ":00");
-    const tz = normalizeTimezone(timezone, "Asia/Shanghai");
-    const utcDate = new Date(target.toLocaleString("en-US", { timeZone: "UTC" }));
-    const localDate = new Date(target.toLocaleString("en-US", { timeZone: tz }));
-    const offsetHours = Math.round((localDate - utcDate) / (1000 * 60 * 60));
-
-    return "UTC" + (offsetHours >= 0 ? "+" : "") + offsetHours;
+    return window.BudaoRouteTime.resolve(date, time, timezone).label || "";
   }
 
   function getEventState(event) {
-    const now = new Date();
-    const localNow = new Date(now.toLocaleString("en-US", { timeZone: normalizeTimezone(event.timezone, "Asia/Shanghai") }));
-    const start = new Date(normalizeDate(event.date) + "T" + event.time + ":00");
+    const localNow = new Date();
+    const start = new Date(window.BudaoRouteTime.resolve(event.date, event.time, event.timezone).ms);
     const end = new Date(start.getTime() + event.duration * 60 * 1000);
 
     if (localNow < start) {

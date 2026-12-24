@@ -298,3 +298,22 @@ test("mobile edit refuses a locked route and fails closed if altar supervision i
     assert.equal(state.writes, 0);
   });
 });
+
+test("Phuket local time survives publishing, reload and calendar projection", async () => {
+  await withMockedGitHub([], async state => {
+    const body = route({ title: "Reservoir loop", country: "泰国", city: "普吉", region: "卡图",
+      location: "泰国 · 普吉 · 卡图", date: "2026-12-26", time: "06:30", timezone: "Asia/Bangkok" });
+    const out = res();
+    await publish(req(body, { cookie: cookie("phuket", "leader-phuket") }), out);
+    assert.equal(out.statusCode, 200);
+    assert.equal(state.writes, 1);
+    const calendar = res();
+    await routesApi({ method: "GET", url: "/api/routes?scope=calendar", headers: {} }, calendar);
+    for (const record of [state.routes[0], calendar.body[0], out.body.route]) {
+      assert.equal(record.timezone, body.timezone);
+      assert.equal(record.date, body.date);
+      assert.equal(record.time, body.time);
+      assert.equal(routesApi.eventTimeMs(record), Date.parse("2026-12-25T23:30Z"));
+    }
+  });
+});

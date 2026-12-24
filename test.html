@@ -696,6 +696,7 @@ aria-hidden="true">
 </div>
 
 <script defer src="calendar-regions.js?v=20261223-terms"></script>
+<script src="route-time.js?v=20261224-zones"></script>
 <script src="budao-calendar.js?v=20261223-terms"></script>
 
 <script>
@@ -1504,17 +1505,7 @@ function getTimerCity(route){
 }
 
 function getUtcLabel(timezone,date,time){
-    if(!timezone || !date){
-        return "UTC+8";
-    }
-
-    const timestamp =
-    getZonedTimestamp(date,time || "00:00",timezone);
-
-    const offsetHours =
-    Math.round(getTimezoneOffset(timestamp,timezone) / (1000 * 60 * 60));
-
-    return "UTC" + (offsetHours >= 0 ? "+" : "") + offsetHours;
+    return window.BudaoRouteTime.resolve(date,time,timezone || "Asia/Shanghai").label || "";
 }
 
 function getEventState(event){
@@ -1548,89 +1539,8 @@ function getEventState(event){
 }
 
 function getZonedTimestamp(date,time,timezone){
-    const parts =
-    parseLocalDateTime(date,time);
-
-    if(!parts){
-        return Date.now();
-    }
-
-    const zone =
-    timezone || "Asia/Shanghai";
-
-    const utcGuess =
-    Date.UTC(parts.year,parts.month - 1,parts.day,parts.hour,parts.minute,0);
-
-    const firstOffset =
-    getTimezoneOffset(utcGuess,zone);
-
-    const firstPass =
-    utcGuess - firstOffset;
-
-    const secondOffset =
-    getTimezoneOffset(firstPass,zone);
-
-    return utcGuess - secondOffset;
-}
-
-function getTimezoneOffset(timestamp,timezone){
-    const date =
-    new Date(timestamp);
-
-    const formatter =
-    new Intl.DateTimeFormat(
-        "en-US",
-        {
-            timeZone:timezone,
-            year:"numeric",
-            month:"2-digit",
-            day:"2-digit",
-            hour:"2-digit",
-            minute:"2-digit",
-            second:"2-digit",
-            hour12:false
-        }
-    );
-
-    const values = {};
-
-    formatter.formatToParts(date).forEach(part=>{
-        if(part.type !== "literal"){
-            values[part.type] = part.value;
-        }
-    });
-
-    const zoned =
-    Date.UTC(
-        Number(values.year),
-        Number(values.month) - 1,
-        Number(values.day),
-        Number(values.hour),
-        Number(values.minute),
-        Number(values.second)
-    );
-
-    return zoned - timestamp;
-}
-
-function parseLocalDateTime(date,time){
-    const dateMatch =
-    String(date || "").match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
-
-    const timeMatch =
-    String(time || "00:00").match(/(\d{1,2})[:：](\d{1,2})/);
-
-    if(!dateMatch){
-        return null;
-    }
-
-    return{
-        year:Number(dateMatch[1]),
-        month:Number(dateMatch[2]),
-        day:Number(dateMatch[3]),
-        hour:timeMatch ? Number(timeMatch[1]) : 0,
-        minute:timeMatch ? Number(timeMatch[2]) : 0
-    };
+    const event = window.BudaoRouteTime.resolve(date,time,timezone || "Asia/Shanghai");
+    return event.ms ?? Number.POSITIVE_INFINITY;
 }
 
 function normalizeDate(date){

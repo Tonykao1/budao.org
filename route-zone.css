@@ -1,0 +1,12 @@
+.route-zone { min-width: 0; }
+.route-zone select, .route-zone input { box-sizing: border-box; min-width: 0; width: 100%; text-overflow: ellipsis; }
+.route-zone label { display: block; margin: 0; font-size: 13px; }
+.route-zone label span { display: block; margin-top: 9px; }
+.route-zone small { display: block; margin: 7px 0 14px; font-size: 13px; line-height: 1.5; }
+.route-form .route-zone { color: #d3cbb9; }
+.route-form .route-zone input, .route-form .route-zone select {
+  color-scheme: dark; font-size: 16px; color: #eee8d9; padding: 8px 0;
+  border: none; border-radius: 0; background: transparent; border-bottom: 1px solid #817b71;
+}
+.route-form .route-zone option, .route-form .route-zone optgroup { color: #eee8d9; background: #272723; }
+.route-form .route-zone input::placeholder { color: #b3aea3; font-size: 13px; }
