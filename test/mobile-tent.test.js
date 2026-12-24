@@ -96,6 +96,7 @@ test("mobile form fields obey existing publishing whitelist", () => {
   const payload = { title: "Valid route" };
   for (const name of names) payload[name] = name === "calendarType" ? "budao" : "text";
   payload.title = "Valid route";
+  payload.timezone = "Asia/Bangkok";
   const result = validateRoute(payload);
   assert.equal(result.error, undefined, "mobile input must match publishing allowlist");
   assert.equal(names.length, new Set(names).size, "route fields must not repeat");

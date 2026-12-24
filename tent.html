@@ -38,7 +38,8 @@
         }
       }
     </style>
-  </head>
+    <link rel="stylesheet" href="route-zone.css?v=20261224-zones">
+</head>
   <body>
     <main class="presence" aria-label="Tent">
       <div class="world">
@@ -248,25 +249,31 @@
                 <input name="routeLocation" type="text" autocomplete="off" placeholder="中国 · 新疆 · 伊犁">
               </label>
 
-              <label class="line-field">
-                <span>时区</span>
-                <select name="timezone">
-                  <option value="Asia/Shanghai">中国大陆 / 北京 / 上海 (Asia/Shanghai)</option>
-                  <option value="Asia/Hong_Kong">香港 (Asia/Hong_Kong)</option>
-                  <option value="Asia/Taipei">台北 (Asia/Taipei)</option>
-                  <option value="Asia/Tokyo">东京 (Asia/Tokyo)</option>
-                  <option value="Asia/Singapore">新加坡 (Asia/Singapore)</option>
-                  <option value="Europe/London">伦敦 (Europe/London)</option>
-                  <option value="Europe/Paris">巴黎 / 中欧 (Europe/Paris)</option>
-                  <option value="America/Los_Angeles">洛杉矶 / 旧金山 (America/Los_Angeles)</option>
-                  <option value="America/Denver">丹佛 (America/Denver)</option>
-                  <option value="America/Chicago">芝加哥 (America/Chicago)</option>
-                  <option value="America/New_York">纽约 (America/New_York)</option>
-                  <option value="Pacific/Honolulu">檀香山 (Pacific/Honolulu)</option>
-                  <option value="Pacific/Auckland">奥克兰 (Pacific/Auckland)</option>
-                  <option value="Australia/Sydney">悉尼 (Australia/Sydney)</option>
-                </select>
-              </label>
+              <div class="route-zone">
+                <label for="zoneSearch">集合地时区</label>
+                <input type="search" id="zoneSearch" data-zone-search autocomplete="off" placeholder="搜国家、城市或时区，如普吉岛、Phuket">
+                <label>
+                  <span>选择时区</span>
+                  <select name="timezone">
+                    <option value="Asia/Shanghai">中国大陆 / 北京 / 上海 (Asia/Shanghai)</option>
+                    <option value="Asia/Bangkok">泰国 · 普吉岛 / 曼谷 (Asia/Bangkok)</option>
+                    <option value="Asia/Hong_Kong">香港 (Asia/Hong_Kong)</option>
+                    <option value="Asia/Taipei">台北 (Asia/Taipei)</option>
+                    <option value="Asia/Tokyo">东京 (Asia/Tokyo)</option>
+                    <option value="Asia/Singapore">新加坡 (Asia/Singapore)</option>
+                    <option value="Europe/London">伦敦 (Europe/London)</option>
+                    <option value="Europe/Paris">巴黎 / 中欧 (Europe/Paris)</option>
+                    <option value="America/Los_Angeles">洛杉矶 / 旧金山 (America/Los_Angeles)</option>
+                    <option value="America/Denver">丹佛 (America/Denver)</option>
+                    <option value="America/Chicago">芝加哥 (America/Chicago)</option>
+                    <option value="America/New_York">纽约 (America/New_York)</option>
+                    <option value="Pacific/Honolulu">檀香山 (Pacific/Honolulu)</option>
+                    <option value="Pacific/Auckland">奥克兰 (Pacific/Auckland)</option>
+                    <option value="Australia/Sydney">悉尼 (Australia/Sydney)</option>
+                  </select>
+                </label>
+                <small data-zone-hint aria-live="polite"></small>
+              </div>
 
               <label class="line-field">
                 <span>预计耗时</span>
@@ -444,7 +451,9 @@
     </script>
     <script src="tent-image-pipeline.js?v=20260813"></script>
     <script src="tent-draft-images.js?v=20260814"></script>
-    <script src="tent-app.js?v=20261223-account"></script>
+    <script src="route-time.js?v=20261224-zones"></script>
+    <script src="route-zone-picker.js?v=20261224-zones"></script>
+    <script src="tent-app.js?v=20261224-zones"></script>
     <script src="tent-prayer.js?v=20260928"></script>
     <script src="tent-meeting-module.js?v=20260717"></script>
     <script src="tent-word.js"></script>

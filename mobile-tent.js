@@ -14,6 +14,7 @@
   const qrFile = $("#qrFile");
   const publishButton = $("#publishButton");
   const defaultTimezone = "Asia/Shanghai";
+  const zones = window.BudaoZonePicker.mount(routeForm, "date", "time");
   const locationCore = window.BudaoMobileLocation;
   // Vercel preview deployments may inherit production publish credentials.
   // Refuse all mobile writes until this page reaches the reviewed main site.
@@ -98,6 +99,8 @@
       invalid_location: "地点层级校验未通过，请重新核对国家、省州和城市区县。",
       missing_required_field: "仍有必填项目未完成，请返回编辑检查。",
       invalid_date: "活动日期无效，请返回修改。",
+      invalid_timezone: "请重新选择集合地时区。",
+      nonexistent_local_time: "时钟调整跳过了这个时间，请更换集合时间。",
       invalid_time: "集合时间无效，请返回修改。",
       route_not_found: "原线路已不存在或无权修改。请刷新线路列表后重试。",
       routes_unavailable: "线路库暂时无法读取，无法安全核对发布结果。"
@@ -144,7 +147,7 @@
       if (element) payload[key] = String(element.value || "").trim();
     });
     if (!payload.calendarType) payload.calendarType = "budao";
-    if (!payload.timezone) payload.timezone = defaultTimezone;
+    payload.timezone = zones.value();
     // Never accept the prior free-text location: compute a canonical
     // three-level string from separately validated geography fields.
     payload.location = locationCore.compose(payload);
@@ -168,10 +171,11 @@
     Object.keys(labels).forEach(function (key) {
       const input = field(key);
       if (!input) return;
-      if (input.tagName === "SELECT") {
-        const value = String(restored[key] || (key === "timezone" ? defaultTimezone : key === "calendarType" ? "budao" : ""));
-        input.value = Array.from(input.options).some(function (option) { return option.value === value; }) ?
-          value : (key === "timezone" ? defaultTimezone : "budao");
+      if (key === "timezone") {
+        zones.restore(String(restored[key] || defaultTimezone));
+      } else if (input.tagName === "SELECT") {
+        const value = String(restored[key] || "budao");
+        input.value = Array.from(input.options).some(option => option.value === value) ? value : "budao";
       } else {
         input.value = String(restored[key] || "");
       }
@@ -346,6 +350,11 @@
   qrFile.addEventListener("change", updateImageNotes);
 
   function validateForm() {
+    const zoneIssue = zones.issue();
+    if (zoneIssue) {
+      field("timezone").focus();
+      throw new Error(zoneIssue);
+    }
     const values = readFields();
     for (const name of ["title", "date", "time", "country", "city", "region", "surface", "meetingPlace"]) {
       if (!values[name]) {
@@ -406,6 +415,7 @@
     const details = $("#previewDetails");
     details.replaceChildren();
     [
+      ["集合地时区", data.timezone + " · " + window.BudaoRouteTime.resolve(data.date, data.time, data.timezone).label],
       ["集合地点", data.meetingPlace],
       ["线路难度", data.difficulty],
       ["总里程", data.distance],

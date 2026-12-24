@@ -1,3 +1,4 @@
+const routeTime = require("../../route-time");
 const ALLOWED_FIELDS = new Set([
   "id", "routeId", "country", "city", "region", "location", "title", "description",
   "time", "duration", "distance", "surface", "elevation", "difficulty", "suitableFor",
@@ -29,6 +30,11 @@ function validateRoute(input) {
   for (const key of keys) {
     if (typeof input[key] !== "string" || input[key].length > LIMITS[key]) return { error: "invalid_field" };
     output[key] = input[key].trim();
+  }
+  if (output.timezone && !routeTime.valid(output.timezone)) return { error: "invalid_timezone" };
+  if (output.date && output.time) {
+    const event = routeTime.resolve(output.date, output.time, output.timezone || "Asia/Shanghai");
+    if (event.error === "nonexistent_local_time") return { error: event.error };
   }
   if (output.calendarType && !CALENDAR_TYPES.has(output.calendarType)) return { error: "invalid_calendar_type" };
   if (output.image && !safeImage(output.image)) return { error: "invalid_image" };

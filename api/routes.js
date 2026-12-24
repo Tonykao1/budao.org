@@ -1,3 +1,4 @@
+const routeTime = require("../route-time");
 const owner = process.env.GITHUB_OWNER || "Tonykao1";
 const repo = process.env.GITHUB_REPO || "budao.org";
 const branch = process.env.GITHUB_PUBLISH_BRANCH || process.env.GITHUB_BRANCH ||
@@ -324,59 +325,8 @@ function compareDescending(left, right) {
 
 function eventTimeMs(route) {
   if (!route || typeof route !== "object") return NaN;
-  const dateMatch = String(route.date || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  const timeMatch = String(route.time || "00:00").match(/^(\d{1,2}):(\d{2})/);
-  if (!dateMatch || !timeMatch) return NaN;
-
-  const year = Number(dateMatch[1]);
-  const month = Number(dateMatch[2]);
-  const day = Number(dateMatch[3]);
-  const hour = Number(timeMatch[1]);
-  const minute = Number(timeMatch[2]);
-  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59) return NaN;
-
-  const timezone = validTimezone(route.timezone) ? route.timezone : "Asia/Shanghai";
-  const localAsUtc = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
-  let candidate = localAsUtc;
-
-  for (let pass = 0; pass < 2; pass += 1) {
-    const parts = zonedParts(candidate, timezone);
-    if (!parts) return NaN;
-    const represented = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, 0, 0);
-    candidate = localAsUtc - (represented - candidate);
-  }
-
-  return candidate;
-}
-
-function zonedParts(ms, timezone) {
-  try {
-    const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: timezone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23"
-    }).formatToParts(new Date(ms));
-    const values = {};
-    parts.forEach((part) => {
-      if (part.type !== "literal") values[part.type] = Number(part.value);
-    });
-    return values;
-  } catch (error) {
-    return null;
-  }
-}
-
-function validTimezone(timezone) {
-  try {
-    Intl.DateTimeFormat(undefined, { timeZone: String(timezone || "") });
-    return Boolean(timezone);
-  } catch (error) {
-    return false;
-  }
+  const zone = routeTime.valid(route.timezone) ? route.timezone : "Asia/Shanghai";
+  return routeTime.resolve(route.date, route.time, zone).ms ?? NaN;
 }
 
 function normalizeLeader(value) {
